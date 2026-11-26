@@ -1,4 +1,3 @@
-
 from pathlib import Path
 
 import webview
@@ -6,7 +5,6 @@ import webview
 from backend.bridge.api import DesktopBridge
 from backend.core.bootstrap import bootstrap
 from backend.core.version import APP_NAME, APP_VERSION
-
 
 BASE_DIR = Path(__file__).resolve().parent
 FRONTEND_PATH = BASE_DIR / "frontend" / "dist" / "index.html"
@@ -16,9 +14,7 @@ def main() -> None:
     """Initialize Gitin WorkSpace."""
 
     if not FRONTEND_PATH.is_file():
-        raise FileNotFoundError(
-            "Frontend not compiled. Run npm run build."
-        )
+        raise FileNotFoundError("Frontend not compiled. Run npm run build.")
 
     bootstrap()
 

@@ -29,3 +29,10 @@ Thumbs.db
 
 # Logs
 *.log
+
+# Code quality and coverage
+.coverage
+.coverage.*
+htmlcov/
+.ruff_cache/
+coverage/

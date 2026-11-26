@@ -1,4 +1,3 @@
-
 from backend.core.paths import (
     get_application_paths,
     initialize_application_paths,
