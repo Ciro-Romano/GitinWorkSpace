@@ -1,0 +1,133 @@
+import { useEffect, useRef, useState } from 'react'
+import { ArrowDown, ArrowUp, ChevronDown, ChevronUp, ExternalLink, FolderGit2, GitBranch, PanelLeftClose, PanelLeftOpen, Plus, RefreshCw, Search, Settings, Terminal } from 'lucide-react'
+import { navigation, type PageId, type Theme } from '../../app/navigation'
+import { useAppInfo } from '../../services/bridge/useAppInfo'
+import { Dashboard } from '../../modules/dashboard/Dashboard'
+import { SettingsPage } from '../../modules/settings/SettingsPage'
+import { EmptyState } from '../ui/EmptyState'
+import { CatalogPage, type Catalog } from '../../modules/repositories/CatalogPage'
+
+import { RepositoryReadPage } from '../../modules/repositories/RepositoryReadPage'
+
+const repoTabs = ['Resumen', 'Cambios', 'Historial', 'Ramas', 'Tags', 'Stash', 'Remotos']
+const connectionLabels = {
+  waiting: 'Esperando conexión', connected: 'Backend conectado', unavailable: 'Bridge no disponible', error: 'Error de conexión',
+}
+
+export function AppShell() {
+  const [repoView, setRepoView] = useState<'Resumen' | 'Cambios' | 'Historial'>('Resumen')
+  const [page, setPage] = useState<PageId>('dashboard')
+  const [theme, setTheme] = useState<Theme>('dark')
+  const [compact, setCompact] = useState(false)
+  const [operationsOpen, setOperationsOpen] = useState(false)
+  const [query, setQuery] = useState('')
+  const [catalog, setCatalog] = useState<Catalog | null>(null)
+  const [selectedId, setSelectedId] = useState<number | null>(null)
+  const [catalogError, setCatalogError] = useState('')
+  const [busy, setBusy] = useState(false)
+  const selected = catalog?.repositories.find(r => r.id === selectedId)
+  const searchRef = useRef<HTMLInputElement>(null)
+  const { info, connection, git } = useAppInfo()
+  useEffect(() => {
+    if (connection !== 'connected') return
+    let active = true
+    async function load() {
+      try {
+        const result = await window.pywebview?.api.get_repository_catalog?.()
+        if (!active) return
+        if (result?.ok && result.data) setCatalog(result.data)
+        else setCatalogError(result?.message ?? 'Catálogo no disponible.')
+      } catch {
+        if (active) setCatalogError('No se pudo consultar el catálogo.')
+      }
+    }
+    void load()
+    return () => { active = false }
+  }, [connection])
+
+  async function addRepository() {
+    if (busy) return
+    setBusy(true)
+    setCatalogError('')
+    try {
+      const result = await window.pywebview?.api.add_repository?.()
+      if (result?.cancelled) return
+      if (!result?.ok || !result.data) {
+        setCatalogError(result?.message ?? 'No se pudo registrar el repositorio.')
+        return
+      }
+      setCatalog(result.data)
+      setSelectedId(result.repository_id ?? null)
+      setRepoView('Resumen')
+      navigate('repositories')
+    } catch {
+      setCatalogError('Error al registrar el repositorio.')
+    } finally {
+      setBusy(false)
+    }
+  }
+  function selectRepository(id: number) { setSelectedId(id); setRepoView('Resumen'); navigate('repositories') }
+  const catalogAvailable = connection === 'connected' && Boolean(window.pywebview?.api.add_repository)
+  const gitLabel = git?.status === 'available' ? `Git ${git.version}`
+    : git?.status === 'not_found' ? 'Git no encontrado'
+    : git?.status === 'error' ? 'Git: error de detección' : 'Git: pendiente de consulta'
+  const current = navigation.find(item => item.id === page) ?? navigation[0]
+  const matches = navigation.filter(item => item.label.toLocaleLowerCase('es').includes(query.trim().toLocaleLowerCase('es')))
+
+  useEffect(() => {
+    const media = window.matchMedia('(prefers-color-scheme: dark)')
+    const apply = () => { document.documentElement.dataset.theme = theme === 'system' ? (media.matches ? 'dark' : 'light') : theme }
+    apply()
+    media.addEventListener('change', apply)
+    return () => media.removeEventListener('change', apply)
+  }, [theme])
+
+  useEffect(() => {
+    const handleKey = (event: KeyboardEvent) => {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+        event.preventDefault()
+        searchRef.current?.focus()
+      }
+    }
+    window.addEventListener('keydown', handleKey)
+    return () => window.removeEventListener('keydown', handleKey)
+  }, [])
+
+  function navigate(id: PageId) { setPage(id); setQuery('') }
+
+  return (
+    <div className={`app-shell ${compact ? 'compact' : ''}`}>
+      <header className="topbar">
+        <div className="brand"><div className="brand-mark"><GitBranch size={21} aria-hidden="true" /></div><strong>Gitin<span>WorkSpace</span></strong></div>
+        <div className="workspace-control"><span>Workspace</span><button type="button" className="button" disabled title="Disponible en F04"><FolderGit2 size={16} /> {catalog?.workspace.name ?? 'Sin seleccionar'} <ChevronDown size={14} /></button></div>
+        <div className="search-wrap">
+          <form className="global-search" onSubmit={event => { event.preventDefault(); if (matches.length === 1) navigate(matches[0].id) }}>
+            <Search size={17} aria-hidden="true" /><input ref={searchRef} aria-label="Buscar secciones" placeholder="Buscar secciones..." value={query} onChange={event => setQuery(event.target.value)} onKeyDown={event => { if (event.key === 'Escape') setQuery('') }} /><kbd>Ctrl K</kbd>
+          </form>
+          {query.trim() && <div className="search-results">{matches.length ? matches.map(item => <button type="button" key={item.id} onClick={() => navigate(item.id)}>{item.label}</button>) : <p>Sin coincidencias</p>}</div>}
+        </div>
+        <button type="button" className="button top-settings" aria-label="Configuración" onClick={() => navigate('settings')} title="Configuración"><Settings size={18} aria-hidden="true" /></button>
+      </header>
+      <aside className="sidebar">
+        <div className="sidebar-heading"><span>WORKSPACE</span><button type="button" className="icon-button" aria-label={compact ? 'Expandir barra lateral' : 'Compactar barra lateral'} onClick={() => setCompact(!compact)}>{compact ? <PanelLeftOpen size={18} /> : <PanelLeftClose size={18} />}</button></div>
+        <nav aria-label="Navegación principal">{navigation.map(({ id, label, icon: Icon }) => <button type="button" key={id} className={`nav-item ${page === id ? 'active' : ''}`} title={label} aria-label={label} aria-current={page === id ? 'page' : undefined} onClick={() => navigate(id)}><Icon size={20} aria-hidden="true" /><span>{label}</span></button>)}</nav>
+        <div className="projects"><h3>Mis proyectos</h3>{catalog?.repositories.length ? catalog.repositories.map(repo => <button type="button" key={repo.id} className={`nav-item project-item ${selectedId === repo.id ? 'active' : ''}`} title={repo.path} onClick={() => selectRepository(repo.id)}><FolderGit2 size={17} /><span>{repo.name}</span></button>) : <p>{catalog ? 'Sin repositorios registrados.' : 'Catálogo pendiente de conexión.'}</p>}</div>
+        <button type="button" className="button add-repo" disabled={!catalogAvailable || busy} title="Registrar repositorio local" onClick={() => void addRepository()}><Plus size={18} /><span>Agregar repositorio</span></button>
+      </aside>
+      <div className="workspace-body">
+        <header className="context-header"><div><span className="eyebrow">GITINWORKSPACE</span><h1><current.icon size={25} aria-hidden="true" />{current.label}</h1></div><div className="toolbar" aria-label="Acciones Git no disponibles"><button className="button" disabled><RefreshCw size={16} />Fetch</button><button className="button" disabled><ArrowDown size={16} />Pull</button><button className="button" disabled><ArrowUp size={16} />Push</button><button className="button primary" disabled><ExternalLink size={16} />Abrir editor</button></div></header>
+        {page === 'repositories' && <div className="repo-tabs" aria-label="Vistas del repositorio">{repoTabs.map(tab => <button type="button" key={tab} className={repoView === tab ? 'active' : ''} aria-pressed={repoView === tab} disabled={tab !== 'Resumen' && (!selected || !['Cambios', 'Historial'].includes(tab))} onClick={() => { if (tab === 'Resumen' || tab === 'Cambios' || tab === 'Historial') setRepoView(tab) }}>{tab}</button>)}</div>}
+        <main className={`content ${page === 'repositories' && selected && repoView === 'Cambios' ? 'changes-content' : ''}`} id="main-content">
+          {catalogError && <p className="catalog-error" role="alert">{catalogError}</p>}
+          {page === 'dashboard' && <Dashboard repositoryCount={catalog?.repositories.length} />}
+          {page === 'settings' && <SettingsPage theme={theme} onTheme={setTheme} compact={compact} onCompact={setCompact} git={git} />}
+          {(page === 'favorites' || (page === 'repositories' && (repoView === 'Resumen' || !selected))) && <CatalogPage repositories={catalog?.repositories ?? []} selectedId={selectedId} onSelect={id => { setSelectedId(id); setRepoView('Resumen') }} favorites={page === 'favorites'} onAdd={() => void addRepository()} busy={busy} available={catalogAvailable} onCatalog={setCatalog} />}
+          {page === 'repositories' && selected && repoView !== 'Resumen' && <RepositoryReadPage key={`${selected.id}:${selected.trust_status}:${repoView}`} repository={selected} view={repoView} onCatalog={setCatalog} />}
+          {page === 'operations' && <section className="panel standalone"><h3>{current.label}</h3><EmptyState icon={current.icon} title="Módulo pendiente de conexión" description="El historial de operaciones se conectará al motor Git." /></section>}
+        </main>
+        <section className="operations-panel"><button type="button" className="operations-toggle" aria-expanded={operationsOpen} aria-controls="operations-content" onClick={() => setOperationsOpen(!operationsOpen)}><Terminal size={18} />Registro de operaciones<span className="operations-hint">{operationsOpen ? 'Contraer' : 'Expandir'}</span>{operationsOpen ? <ChevronDown size={18} /> : <ChevronUp size={18} />}</button>{operationsOpen && <div id="operations-content" className="operations-content"><span className="muted-tag">{git?.status === 'available' ? 'Git detectado · operaciones pendientes' : 'Motor Git pendiente'}</span><p>El registro mostrará comandos sanitizados y resultados verificados.</p></div>}</section>
+      </div>
+      <footer className="statusbar"><span role="status"><i className={`status-dot ${connection === 'connected' ? 'online' : ''}`} />{connectionLabels[connection]}</span><span><GitBranch size={14} /> {gitLabel}</span><span>Repositorio: {selected?.name ?? 'sin seleccionar'}</span><span className="status-version">{info?.platform ? `${info.platform} · ` : ''}GitinWorkSpace {info?.version ?? '—'}</span></footer>
+    </div>
+  )
+}

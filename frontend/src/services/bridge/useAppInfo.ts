@@ -1,0 +1,89 @@
+import { useEffect, useState } from 'react'
+import type { CatalogResponse, StatusResponse } from '../../modules/repositories/CatalogPage'
+
+import type { CommitPreview, DiffData, HistoryData, ReadResponse } from '../../modules/repositories/RepositoryReadPage'
+
+interface AppInfo {
+  name: string
+  version: string
+  platform: string
+  python_version: string
+}
+
+export interface GitInfo {
+  status: 'available' | 'not_found' | 'error'
+  version: string | null
+  path: string | null
+}
+
+declare global {
+  interface Window {
+    pywebview?: {
+      api: {
+        get_app_info: () => Promise<AppInfo>
+        get_git_info?: () => Promise<GitInfo>
+        get_repository_catalog?: () => Promise<CatalogResponse>
+        add_repository?: () => Promise<CatalogResponse>
+        set_repository_trust?: (id: number, decision: string) => Promise<CatalogResponse>
+        get_repository_diff?: (id: number, path: string, area: DiffData['area']) => Promise<ReadResponse<DiffData>>
+        get_repository_history?: (id: number) => Promise<ReadResponse<HistoryData>>
+        get_commit_preview?: (id: number) => Promise<ReadResponse<CommitPreview>>
+        change_repository_index?: (id: number, path: string, action: 'stage' | 'unstage') => Promise<StatusResponse>
+        commit_repository?: (id: number, message: string, token: string) => Promise<StatusResponse>
+        get_repository_status?: (id: number) => Promise<StatusResponse>
+      }
+    }
+  }
+}
+
+type Connection = 'waiting' | 'connected' | 'unavailable' | 'error'
+
+export function useAppInfo() {
+  const [info, setInfo] = useState<AppInfo | null>(null)
+  const [git, setGit] = useState<GitInfo | null>(null)
+  const [connection, setConnection] = useState<Connection>('waiting')
+
+  useEffect(() => {
+    let active = true
+    let pending = false
+    async function connect() {
+      const api = window.pywebview?.api
+      if (!api || pending) return
+      pending = true
+      try {
+        const result = await api.get_app_info()
+        if (!active) return
+        if (!result || typeof result.version !== 'string' || typeof result.platform !== 'string') {
+          throw new Error('Invalid app information')
+        }
+        setInfo(result)
+        setConnection('connected')
+        try {
+          const result = await api.get_git_info?.()
+          if (!active) return
+          if (!result || !['available', 'not_found', 'error'].includes(result.status)) {
+            throw new Error('Invalid Git information')
+          }
+          setGit(result)
+        } catch {
+          if (active) setGit({ status: 'error', version: null, path: null })
+        }
+      } catch {
+        if (active) setConnection('error')
+      } finally {
+        pending = false
+      }
+    }
+    const timer = window.setTimeout(() => {
+      if (active && !window.pywebview?.api) setConnection('unavailable')
+    }, 5000)
+    window.addEventListener('pywebviewready', connect)
+    void connect()
+    return () => {
+      active = false
+      window.clearTimeout(timer)
+      window.removeEventListener('pywebviewready', connect)
+    }
+  }, [])
+  return { info, connection, git }
+}

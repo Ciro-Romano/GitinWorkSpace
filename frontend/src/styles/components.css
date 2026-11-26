@@ -1,0 +1,75 @@
+.button, .icon-button { display: inline-flex; align-items: center; gap: 8px; border: 1px solid var(--border); border-radius: 7px; background: var(--surface-raised); padding: 8px 12px; white-space: nowrap; font-size: 13px; }
+.button:hover:not(:disabled), .icon-button:hover { border-color: var(--accent); }
+.button.primary, .button.selected { background: var(--accent-bg); color: var(--accent); border-color: var(--accent); }
+.icon-button { padding: 6px; background: transparent; border-color: transparent; }
+.metric-card { min-width: 0; display: flex; align-items: flex-start; gap: 12px; padding: 15px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); }
+.metric-icon { display: grid; place-items: center; width: 43px; height: 43px; flex-shrink: 0; background: var(--accent-bg); color: var(--accent); border-radius: 9px; }
+.metric-icon.green { color: var(--green); background: var(--surface-raised); }
+.metric-icon.amber { color: var(--amber); background: var(--surface-raised); }
+.metric-card h3 { font-size: 12px; font-weight: 600; }
+.metric-card strong { display: block; font-size: 26px; margin: 4px 0; font-weight: 650; }
+.metric-card p { font-size: 11px; }
+.panel { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); min-width: 0; }
+.panel > h3 { display: flex; align-items: center; gap: 9px; padding: 13px 15px; border-bottom: 1px solid var(--border); font-size: 14px; font-weight: 600; }
+.panel > h3 svg { color: var(--muted); }
+.empty-state { display: flex; align-items: center; justify-content: center; flex-direction: column; text-align: center; padding: 30px 18px; gap: 8px; min-height: 150px; }
+.activity-panel .empty-state { min-height: 310px; }
+.empty-icon { display: grid; place-items: center; width: 46px; height: 46px; border: 1px solid var(--border); border-radius: 10px; color: var(--muted); margin-bottom: 3px; }
+.empty-state strong { font-size: 13px; font-weight: 600; }
+.empty-state p { font-size: 12px; max-width: 330px; }
+.muted-tag { display: inline-flex; border: 1px solid var(--border); border-radius: 5px; color: var(--muted); padding: 4px 8px; white-space: nowrap; font-size: 11px; }
+.standalone .empty-state { min-height: 300px; }
+.setting-row { padding: 20px; display: flex; justify-content: space-between; align-items: center; gap: 16px; border-bottom: 1px solid var(--border); }
+.setting-row p, .settings-note { font-size: 12px; margin-top: 5px; }
+.theme-options { display: flex; gap: 7px; flex-wrap: wrap; }
+.setting-row input { accent-color: var(--accent); width: 18px; height: 18px; }
+.settings-note { padding: 15px 20px; }
+.status-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
+.status-dot.online { background: var(--green); }
+
+.catalog-list { display: grid; gap: 8px; padding: 14px; }
+.catalog-row { display: flex; width: 100%; align-items: center; gap: 12px; text-align: left; padding: 12px; border: 1px solid var(--border); background: var(--surface-raised); border-radius: 7px; }
+.catalog-row.selected { border-color: var(--accent); background: var(--accent-bg); }
+.catalog-row > span:nth-child(2) { flex: 1; min-width: 0; }
+.catalog-row small { display: block; margin-top: 5px; color: var(--muted); overflow-wrap: anywhere; }
+.catalog-actions, .catalog-details { padding: 14px; border-top: 1px solid var(--border); }
+.catalog-details p { overflow-wrap: anywhere; margin-top: 6px; }
+.catalog-error { border: 1px solid var(--border); padding: 12px; margin-bottom: 12px; }
+.projects { min-height: 0; overflow: auto; }
+.project-item { width: 100%; min-width: 0; padding: 8px; }
+.project-item span { overflow: hidden; text-overflow: ellipsis; }
+
+.inspection-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+.inspection-confirm, .inspection-result { margin-top: 16px; padding: 14px; border: 1px solid var(--border); border-radius: 7px; }
+.inspection-files { max-height: 300px; overflow: auto; margin-top: 12px; }
+.inspection-file { display: flex; align-items: baseline; gap: 12px; padding: 8px 4px; border-bottom: 1px solid var(--border); }
+.inspection-file code { color: var(--accent); white-space: pre; }
+.inspection-file span { min-width: 0; overflow-wrap: anywhere; }
+
+/* Read-only repository views */
+.repo-tabs button.active { color: var(--accent, #58a6ff); border-bottom: 2px solid currentColor; }
+.read-panel { min-width: 0; }
+.read-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 16px; }
+.read-heading h3 { margin: 0; padding: 0; border: 0; }
+.read-heading p { overflow-wrap: anywhere; margin: 6px 0 0; }
+.read-notice { padding: 12px 16px; margin: 0; overflow-wrap: anywhere; }
+.read-columns { display: grid; grid-template-columns: minmax(230px, 32%) minmax(0, 1fr); min-height: 280px; }
+.read-file-list { min-width: 0; border-right: 1px solid var(--border, #30363d); }
+.read-file { padding: 12px; border-bottom: 1px solid var(--border, #30363d); overflow-wrap: anywhere; }
+.read-actions { display: flex; gap: 6px; margin-top: 8px; }
+.read-diff { min-width: 0; }
+.read-diff h3 { overflow-wrap: anywhere; }
+.read-diff pre { overflow-x: auto; white-space: pre; margin: 0; padding: 12px; font-size: 12px; line-height: 1.65; }
+.diff-add { color: var(--green, #3fb950); }
+.diff-remove { color: var(--danger, #f85149); }
+.diff-hunk { color: var(--accent, #58a6ff); }
+.read-commit { display: grid; grid-template-columns: 95px minmax(0, 1fr); gap: 6px 12px; width: 100%; text-align: left; padding: 12px 16px; background: transparent; color: inherit; border: 0; border-bottom: 1px solid var(--border, #30363d); cursor: pointer; overflow-wrap: anywhere; }
+.read-commit small { grid-column: 2; }
+.read-commit.selected { outline: 1px solid var(--accent, #58a6ff); outline-offset: -1px; }
+
+.commit-form { display: grid; gap: 12px; border-top: 1px solid var(--border, #30363d); }
+.commit-form textarea { width: 100%; resize: vertical; color: inherit; background: transparent; border: 1px solid var(--border, #30363d); border-radius: 6px; padding: 10px; font: inherit; }
+.commit-form > button { justify-self: start; }
+.commit-review { padding: 12px; border: 1px solid var(--border, #30363d); border-radius: 8px; }
+.commit-review ul { max-height: 180px; overflow: auto; overflow-wrap: anywhere; }
+.commit-message-preview { white-space: pre-wrap; overflow-wrap: anywhere; }

@@ -1,0 +1,216 @@
+import subprocess
+
+import pytest
+
+from backend.application.repositories.catalog import (
+    CatalogError,
+    list_catalog,
+    register_repository,
+)
+from backend.application.repositories.inspection import (
+    inspect_diff,
+    inspect_history,
+    inspect_repository,
+    parse_status,
+    set_trust,
+)
+from backend.application.repositories.writes import (
+    change_index,
+    create_commit,
+    preview_commit,
+)
+from backend.infrastructure.git.installation import find_git
+from backend.infrastructure.persistence.sqlite.database import initialize_database
+
+
+@pytest.fixture
+def repository(tmp_path, monkeypatch):
+    executable = find_git()
+    if executable is None:
+        pytest.skip("Git not installed")
+    monkeypatch.setenv("GIT_CONFIG_NOSYSTEM", "1")
+    monkeypatch.setenv("GIT_CONFIG_GLOBAL", str(tmp_path / "no-config"))
+    root = tmp_path / "repo"
+    root.mkdir()
+
+    def git(*args):
+        subprocess.run(
+            [str(executable), *args], cwd=root, check=True, capture_output=True
+        )
+
+    git("init", "-b", "main")
+    git("config", "user.name", "Test")
+    git("config", "user.email", "test@example.invalid")
+    (root / "tracked.txt").write_text("initial", encoding="utf-8")
+    git("add", "tracked.txt")
+    git("commit", "-m", "initial")
+    db = tmp_path / "test.sqlite"
+    initialize_database(db)
+    rid = register_repository(db, root)
+    return db, rid, root, git
+
+
+def test_pending_blocks_read(repository):
+    db, rid, _, _ = repository
+    with pytest.raises(CatalogError):
+        inspect_repository(db, rid)
+
+
+def test_real_status(repository):
+    db, rid, root, git = repository
+    set_trust(db, rid, "trusted")
+    assert inspect_repository(db, rid) == {"branch": "main", "files": [], "clean": True}
+    (root / "tracked.txt").write_text("staged", encoding="utf-8")
+    git("add", "tracked.txt")
+    (root / "tracked.txt").write_text("unstaged", encoding="utf-8")
+    (root / "new file.txt").write_text("new", encoding="utf-8")
+    result = inspect_repository(db, rid)
+    assert {f["path"]: f["code"] for f in result["files"]} == {
+        "tracked.txt": "MM",
+        "new file.txt": "??",
+    }
+    assert not result["clean"]
+
+
+def test_revoke(repository):
+    db, rid, _, _ = repository
+    set_trust(db, rid, "trusted")
+    assert list_catalog(db)["repositories"][0]["trust_status"] == "trusted"
+    set_trust(db, rid, "restricted")
+    with pytest.raises(CatalogError):
+        inspect_repository(db, rid)
+
+
+def test_identity_changed(repository):
+    db, rid, root, _ = repository
+    set_trust(db, rid, "trusted")
+    (root / ".git").rename(root / ".git-old")
+    with pytest.raises(CatalogError):
+        inspect_repository(db, rid)
+    assert list_catalog(db)["repositories"][0]["trust_status"] == "pending"
+
+
+def test_filter_config_blocked(repository):
+    db, rid, _, git = repository
+    set_trust(db, rid, "trusted")
+    git("config", "filter.example.clean", "invalid-command")
+    with pytest.raises(CatalogError, match="Configuración Git"):
+        inspect_repository(db, rid)
+
+
+def test_parse_rename_and_unborn():
+    result = parse_status(b"## No commits yet on main\0R  new.txt\0old.txt\0")
+    assert result["branch"] == "main"
+    assert result["files"][0]["original_path"] == "old.txt"
+
+
+def test_history_real(repository):
+    db, rid, _, _ = repository
+    with pytest.raises(CatalogError):
+        inspect_history(db, rid)
+    set_trust(db, rid, "trusted")
+    result = inspect_history(db, rid)
+    assert result["branch"] == "main"
+    assert result["commits"][0]["subject"] == "initial"
+    assert result["commits"][0]["author"] == "Test"
+    assert not result["has_more"]
+
+
+def test_diff_real(repository):
+    db, rid, root, git = repository
+    set_trust(db, rid, "trusted")
+    (root / "tracked.txt").write_text("staged\n", encoding="utf-8")
+    git("add", "tracked.txt")
+    (root / "tracked.txt").write_text("unstaged\n", encoding="utf-8")
+    assert "+staged" in inspect_diff(db, rid, "tracked.txt", "staged")["text"]
+    assert "+unstaged" in inspect_diff(db, rid, "tracked.txt", "unstaged")["text"]
+    with pytest.raises(CatalogError):
+        inspect_diff(db, rid, "../outside", "unstaged")
+    with pytest.raises(CatalogError):
+        inspect_diff(db, rid, "tracked.txt", "other")
+    set_trust(db, rid, "restricted")
+    with pytest.raises(CatalogError):
+        inspect_diff(db, rid, "tracked.txt", "unstaged")
+
+
+def test_untracked_diff_rejected(repository):
+    db, rid, root, _ = repository
+    set_trust(db, rid, "trusted")
+    (root / "new.txt").write_text("new", encoding="utf-8")
+    with pytest.raises(CatalogError):
+        inspect_diff(db, rid, "new.txt", "unstaged")
+
+
+def test_history_multiple(repository):
+    db, rid, root, git = repository
+    set_trust(db, rid, "trusted")
+    (root / "tracked.txt").write_text("second", encoding="utf-8")
+    git("add", "tracked.txt")
+    git("commit", "-m", "second: revisión")
+    result = inspect_history(db, rid)
+    assert [c["subject"] for c in result["commits"]] == ["second: revisión", "initial"]
+
+
+def test_stage_unstage_commit(repository):
+    db, rid, root, _ = repository
+    set_trust(db, rid, "trusted")
+    (root / "tracked.txt").write_text("second", encoding="utf-8")
+    (root / "new.txt").write_text("new", encoding="utf-8")
+    status = change_index(db, rid, "tracked.txt", "stage")
+    assert {f["path"]: f["code"] for f in status["files"]}["tracked.txt"] == "M "
+    change_index(db, rid, "tracked.txt", "unstage")
+    assert (root / "tracked.txt").read_text() == "second"
+    change_index(db, rid, "tracked.txt", "stage")
+    preview = preview_commit(db, rid)
+    assert preview["paths"] == ["tracked.txt"]
+    status = create_commit(db, rid, "Second commit", preview["token"])
+    assert status["files"][0]["path"] == "new.txt"
+    assert inspect_history(db, rid)["commits"][0]["subject"] == "Second commit"
+
+
+def test_stale_commit_preview(repository):
+    db, rid, root, _ = repository
+    set_trust(db, rid, "trusted")
+    (root / "tracked.txt").write_text("second", encoding="utf-8")
+    change_index(db, rid, "tracked.txt", "stage")
+    preview = preview_commit(db, rid)
+    (root / "tracked.txt").write_text("third", encoding="utf-8")
+    change_index(db, rid, "tracked.txt", "stage")
+    with pytest.raises(CatalogError, match="Cambió el índice"):
+        create_commit(db, rid, "Rejected", preview["token"])
+    assert len(inspect_history(db, rid)["commits"]) == 1
+
+
+def test_write_requires_trust(repository):
+    db, rid, root, _ = repository
+    (root / "new.txt").write_text("new", encoding="utf-8")
+    with pytest.raises(CatalogError):
+        change_index(db, rid, "new.txt", "stage")
+
+
+def test_write_blocks_hook(repository):
+    db, rid, root, _ = repository
+    set_trust(db, rid, "trusted")
+    (root / ".git" / "hooks" / "pre-commit").write_text("hook", encoding="utf-8")
+    (root / "new.txt").write_text("new", encoding="utf-8")
+    with pytest.raises(CatalogError, match="hooks activos"):
+        change_index(db, rid, "new.txt", "stage")
+
+
+def test_write_rejects_path_and_action(repository):
+    db, rid, _, _ = repository
+    set_trust(db, rid, "trusted")
+    with pytest.raises(CatalogError):
+        change_index(db, rid, "../outside", "stage")
+    with pytest.raises(CatalogError):
+        change_index(db, rid, "tracked.txt", "discard")
+
+
+def test_stage_new_then_unstage(repository):
+    db, rid, root, _ = repository
+    set_trust(db, rid, "trusted")
+    (root / "new file.txt").write_text("new", encoding="utf-8")
+    change_index(db, rid, "new file.txt", "stage")
+    status = change_index(db, rid, "new file.txt", "unstage")
+    assert status["files"][0]["code"] == "??"
+    assert (root / "new file.txt").read_text() == "new"

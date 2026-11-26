@@ -1,0 +1,13 @@
+:root {
+  font-family: 'Segoe UI', system-ui, sans-serif;
+  font-size: 14px;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  --sidebar-width: 248px;
+  --sidebar-compact: 62px;
+  --topbar-height: 58px;
+  --statusbar-height: 30px;
+  --radius: 9px;
+  --space: 16px;
+  --shadow: 0 10px 30px rgb(0 0 0 / 18%);
+}
