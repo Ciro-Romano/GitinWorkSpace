@@ -96,10 +96,7 @@ export function RepositoryReadPage({ repository, view, onCatalog }: {
           nextStatus = result.data
           completed += 1
         } catch (err) {
-          throw new Error(
-            `${completed} de ${paths.length} operaciones confirmadas. ${err instanceof Error ? err.message : 'Error.'} Actualizá antes de continuar.`,
-            { cause: err },
-          )
+          throw new Error(`${completed} de ${paths.length} operaciones confirmadas. ${err instanceof Error ? err.message : 'Error.'} Actualizá antes de continuar.`, { cause: err })
         }
       }
       if (nextStatus) {
@@ -175,7 +172,7 @@ export function RepositoryReadPage({ repository, view, onCatalog }: {
   }
 
   return <section className={`panel standalone read-panel ${view === 'Cambios' ? 'changes-workbench' : ''}`}>
-    <div className="read-heading"><div><h3>{view} · {repository.name}</h3><p>{repository.path}</p></div><button type="button" className="button primary" disabled={!trusted || busy} onClick={refresh}><RefreshCw size={15} />{busy ? 'Procesando…' : 'Actualizar'}</button></div>
+    <div className="read-heading"><div><h3>{view === 'Cambios' ? 'Commit' : view} · {repository.name}</h3><p>{repository.path}</p></div><button type="button" className="button primary" disabled={!trusted || busy} onClick={refresh}><RefreshCw size={15} />{busy ? 'Procesando…' : 'Actualizar'}</button></div>
     {!trusted && <p className="read-notice">Autorizá el repositorio desde Resumen para habilitar consultas.</p>}
     {view === 'Cambios' ? <div className="change-feedback" aria-live="polite" aria-atomic="true">
       {error ? <span role="alert" className="change-feedback-error">{error}{stale ? ' · Estado anterior: actualizá antes de continuar.' : ''}</span> : busy ? <span>Procesando…</span> : notice ? <span className="change-feedback-success"><Check size={15} />{notice}</span> : <span>{status ? 'Estado consultado' : 'Listo para consultar'}</span>}
