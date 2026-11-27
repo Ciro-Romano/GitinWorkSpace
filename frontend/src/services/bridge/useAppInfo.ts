@@ -1,3 +1,4 @@
+import type { StashAction, StashPreview, StashState } from '../../modules/repositories/StashPage'
 import type { TagAction, TagPreview, TagState } from '../../modules/repositories/TagsPage'
 import type { BranchAction, BranchPreview, BranchState } from '../../modules/repositories/BranchesPage'
 import type { GitIdentity } from '../../modules/repositories/IdentityEditor'
@@ -24,6 +25,9 @@ declare global {
   interface Window {
     pywebview?: {
       api: {
+        get_repository_stashes?: (id: number) => Promise<ReadResponse<StashState>>
+        preview_stash_operation?: (id: number, action: StashAction, selector: string, message: string) => Promise<ReadResponse<StashPreview>>
+        execute_stash_operation?: (id: number, action: StashAction, selector: string, message: string, token: string) => Promise<ReadResponse<StashState>>
         get_repository_tags?: (id: number) => Promise<ReadResponse<TagState>>
         preview_tag_operation?: (id: number, action: TagAction, name: string, remote: string, commit: string) => Promise<ReadResponse<TagPreview>>
         execute_tag_operation?: (id: number, action: TagAction, name: string, remote: string, commit: string, token: string) => Promise<ReadResponse<TagState>>

@@ -1,3 +1,4 @@
+import { StashPage } from '../../modules/repositories/StashPage'
 import { TagsPage } from '../../modules/repositories/TagsPage'
 import { BranchesPage } from '../../modules/repositories/BranchesPage'
 import { useEffect, useRef, useState } from 'react'
@@ -18,7 +19,7 @@ const connectionLabels = {
 }
 
 export function AppShell() {
-  const [repoView, setRepoView] = useState<'Resumen' | 'Cambios' | 'Historial' | 'Remotos' | 'Ramas' | 'Tags'>('Resumen')
+  const [repoView, setRepoView] = useState<'Resumen' | 'Cambios' | 'Historial' | 'Remotos' | 'Ramas' | 'Tags' | 'Stash'>('Resumen')
   const [syncIntent, setSyncIntent] = useState<SyncAction | null>(null)
   const [page, setPage] = useState<PageId>('dashboard')
   const [theme, setTheme] = useState<Theme>('dark')
@@ -121,7 +122,7 @@ export function AppShell() {
       </aside>
       <div className="workspace-body">
         <header className="context-header"><div><span className="eyebrow">GITINWORKSPACE</span><h1><current.icon size={25} aria-hidden="true" />{current.label}</h1></div><div className="toolbar" aria-label="Acciones Git"><button className="button" disabled={selected?.trust_status !== 'trusted'} onClick={() => openSync('fetch')}><RefreshCw size={16} />Fetch</button><button className="button" disabled={selected?.trust_status !== 'trusted'} onClick={() => openSync('pull')}><ArrowDown size={16} />Pull</button><button className="button" disabled={selected?.trust_status !== 'trusted'} onClick={() => openSync('push')}><ArrowUp size={16} />Push</button><button className="button primary" disabled><ExternalLink size={16} />Abrir editor</button></div></header>
-        {page === 'repositories' && <div className="repo-tabs" aria-label="Vistas del repositorio">{repoTabs.map(tab => <button type="button" key={tab} className={repoView === tab ? 'active' : ''} aria-pressed={repoView === tab} disabled={tab !== 'Resumen' && (!selected || !['Cambios', 'Historial', 'Remotos', 'Ramas', 'Tags'].includes(tab))} onClick={() => { if (tab === 'Resumen' || tab === 'Cambios' || tab === 'Historial' || tab === 'Remotos' || tab === 'Ramas' || tab === 'Tags') { setSyncIntent(null); setRepoView(tab) } }}>{tab === 'Cambios' ? 'Commit' : tab}</button>)}</div>}
+        {page === 'repositories' && <div className="repo-tabs" aria-label="Vistas del repositorio">{repoTabs.map(tab => <button type="button" key={tab} className={repoView === tab ? 'active' : ''} aria-pressed={repoView === tab} disabled={tab !== 'Resumen' && (!selected || !['Cambios', 'Historial', 'Remotos', 'Ramas', 'Tags', 'Stash'].includes(tab))} onClick={() => { if (tab === 'Resumen' || tab === 'Cambios' || tab === 'Historial' || tab === 'Remotos' || tab === 'Ramas' || tab === 'Tags' || tab === 'Stash') { setSyncIntent(null); setRepoView(tab) } }}>{tab === 'Cambios' ? 'Commit' : tab}</button>)}</div>}
         <main className={`content ${page === 'repositories' && selected && repoView === 'Cambios' ? 'changes-content' : ''}`} id="main-content">
           {catalogError && <p className="catalog-error" role="alert">{catalogError}</p>}
           {page === 'dashboard' && <Dashboard repositoryCount={catalog?.repositories.length} />}
@@ -129,6 +130,7 @@ export function AppShell() {
           {(page === 'favorites' || (page === 'repositories' && (repoView === 'Resumen' || !selected))) && <CatalogPage repositories={catalog?.repositories ?? []} selectedId={selectedId} onSelect={id => { setSelectedId(id); setRepoView('Resumen') }} favorites={page === 'favorites'} onAdd={() => void addRepository()} busy={busy} available={catalogAvailable} onCatalog={setCatalog} />}
           {page === 'repositories' && selected && (repoView === 'Cambios' || repoView === 'Historial') && <RepositoryReadPage key={`${selected.id}:${selected.trust_status}:${repoView}`} repository={selected} view={repoView} onCatalog={setCatalog} />}
           {page === 'repositories' && selected && repoView === 'Ramas' && <BranchesPage key={`${selected.id}:${selected.trust_status}`} repository={selected} onPublish={() => openSync('push')} />}
+          {page === 'repositories' && selected && repoView === 'Stash' && <StashPage key={`${selected.id}:${selected.trust_status}`} repository={selected} />}
           {page === 'repositories' && selected && repoView === 'Tags' && <TagsPage key={`${selected.id}:${selected.trust_status}`} repository={selected} />}
           {page === 'repositories' && selected && repoView === 'Remotos' && <SyncPage key={`${selected.id}:${selected.trust_status}`} repository={selected} intent={syncIntent} />}
           {page === 'operations' && <section className="panel standalone"><h3>{current.label}</h3><EmptyState icon={current.icon} title="Módulo pendiente de conexión" description="El historial de operaciones se conectará al motor Git." /></section>}

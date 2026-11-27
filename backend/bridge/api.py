@@ -20,6 +20,11 @@ from backend.application.repositories.inspection import (
     inspect_repository,
     set_trust,
 )
+from backend.application.repositories.stash import (
+    execute_stash,
+    list_stashes,
+    preview_stash,
+)
 from backend.application.repositories.synchronization import (
     add_origin,
     get_sync_state,
@@ -327,6 +332,50 @@ class DesktopBridge:
                 name,
                 remote,
                 commit,
+                token,
+            )
+            return {"ok": True, "data": data}
+        except CatalogError as exc:
+            return {"ok": False, "message": str(exc)}
+        except OSError, RuntimeError, sqlite3.Error, ValueError:
+            return {"ok": False, "message": "Resultado no confirmado. Actualizá."}
+
+    def get_repository_stashes(self, repository_id: int) -> dict:
+        try:
+            data = list_stashes(get_application_paths().database, repository_id)
+            return {"ok": True, "data": data}
+        except CatalogError as exc:
+            return {"ok": False, "message": str(exc)}
+        except OSError, RuntimeError, sqlite3.Error, ValueError:
+            return {"ok": False, "message": "No se pudo consultar stash."}
+
+    def preview_stash_operation(
+        self, repository_id: int, action: str, selector: str, message: str
+    ) -> dict:
+        try:
+            data = preview_stash(
+                get_application_paths().database,
+                repository_id,
+                action,
+                selector,
+                message,
+            )
+            return {"ok": True, "data": data}
+        except CatalogError as exc:
+            return {"ok": False, "message": str(exc)}
+        except OSError, RuntimeError, sqlite3.Error, ValueError:
+            return {"ok": False, "message": "No se pudo revisar stash."}
+
+    def execute_stash_operation(
+        self, repository_id: int, action: str, selector: str, message: str, token: str
+    ) -> dict:
+        try:
+            data = execute_stash(
+                get_application_paths().database,
+                repository_id,
+                action,
+                selector,
+                message,
                 token,
             )
             return {"ok": True, "data": data}
