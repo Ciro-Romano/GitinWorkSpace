@@ -249,6 +249,7 @@ def _network(root: Path, git: Path, args: list[str]) -> None:
             "GIT_ALLOW_PROTOCOL": protocol,
             "GIT_PROTOCOL_FROM_USER": "0",
             "GIT_NO_LAZY_FETCH": "1",
+            "GIT_NO_REPLACE_OBJECTS": "1",
         }
     )
     cmd = [

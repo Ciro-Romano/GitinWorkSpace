@@ -19,6 +19,10 @@ def desktop_case(tmp_path, monkeypatch):
     initialize_database(database)
     root = tmp_path / "repo & folder"
     (root / ".git" / "objects").mkdir(parents=True)
+    (root / ".git" / "refs" / "heads").mkdir(parents=True)
+    (root / ".git" / "config").write_text(
+        "[core]\n\trepositoryformatversion = 0\n", encoding="utf-8"
+    )
     (root / ".git" / "HEAD").write_text("ref: refs/heads/main\n", encoding="utf-8")
     rid = register_repository(database, root)
     set_trust(database, rid, "trusted")

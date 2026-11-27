@@ -2,11 +2,12 @@
 
 import json
 import os
+import stat
 import subprocess
 from contextlib import contextmanager
 from datetime import UTC, datetime
 from pathlib import Path
-from tempfile import TemporaryFile
+from tempfile import TemporaryDirectory, TemporaryFile
 
 from backend.application.repositories.catalog import CatalogError
 from backend.application.repositories.concurrency import repository_gate
@@ -32,6 +33,55 @@ _CORE_KEYS = {
 }
 
 
+def _metadata_entry(path: Path, *, directory: bool, required: bool = False) -> None:
+    """Refuse redirected or non-conventional metadata, including Windows junctions."""
+    try:
+        info = path.lstat()
+    except FileNotFoundError:
+        if required:
+            raise CatalogError("Faltan metadatos Git obligatorios.") from None
+        return
+    expected = stat.S_ISDIR if directory else stat.S_ISREG
+    reparse = getattr(info, "st_file_attributes", 0) & getattr(
+        stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0
+    )
+    if reparse or not expected(info.st_mode) or path.resolve(strict=True) != path:
+        raise CatalogError("Metadatos Git redirigidos o no convencionales.")
+    if not directory and info.st_nlink != 1:
+        raise CatalogError("Metadatos Git con enlaces físicos no admitidos.")
+
+
+def _check_metadata(marker: Path) -> None:
+    for name in (
+        "commondir",
+        "gitdir",
+        "config.worktree",
+        "info/grafts",
+        "objects/info/alternates",
+        "objects/info/http-alternates",
+    ):
+        if os.path.lexists(marker / name):
+            raise CatalogError("Metadatos Git externos o alternativos no admitidos.")
+    for name in ("HEAD", "config"):
+        _metadata_entry(marker / name, directory=False, required=True)
+    for name in ("objects", "refs"):
+        _metadata_entry(marker / name, directory=True, required=True)
+    for name in (
+        "objects/info",
+        "objects/pack",
+        "refs/heads",
+        "refs/tags",
+        "refs/remotes",
+        "logs",
+        "info",
+    ):
+        _metadata_entry(marker / name, directory=True)
+    for name in ("index", "packed-refs", "shallow", "FETCH_HEAD", "ORIG_HEAD"):
+        _metadata_entry(marker / name, directory=False)
+    if (marker / "config").stat().st_size > _MAX_OUTPUT:
+        raise CatalogError("La configuración Git supera el límite admitido.")
+
+
 def _identity(root: Path) -> str:
     marker = root / ".git"
     try:
@@ -47,6 +97,9 @@ def _identity(root: Path) -> str:
             or (marker / "config").is_symlink()
         ):
             raise CatalogError("La estructura del repositorio no está admitida.")
+        _metadata_entry(root, directory=True, required=True)
+        _metadata_entry(marker, directory=True, required=True)
+        _check_metadata(marker)
         ids = [(p.stat().st_dev, p.stat().st_ino) for p in (root, marker)]
         if any(not inode for _, inode in ids):
             raise CatalogError("No se pudo verificar la identidad del repositorio.")
@@ -91,9 +144,7 @@ def _invalidate(connection, repository_id: int) -> None:
     )
 
 
-def _run(
-    root: Path, executable: Path, args: list[str], *, write: bool = False
-) -> bytes:
+def _isolated_env(executable: Path) -> dict[str, str]:
     env = {
         k: v
         for k, v in os.environ.items()
@@ -107,12 +158,19 @@ def _run(
             "GIT_CONFIG_GLOBAL": os.devnull,
             "GIT_TERMINAL_PROMPT": "0",
             "GIT_NO_LAZY_FETCH": "1",
+            "GIT_NO_REPLACE_OBJECTS": "1",
             "GIT_OPTIONAL_LOCKS": "0",
             "GIT_LITERAL_PATHSPECS": "1",
             "GIT_PROTOCOL_FROM_USER": "0",
             "GIT_ALLOW_PROTOCOL": "",
         }
     )
+    return env
+
+
+def _run(
+    root: Path, executable: Path, args: list[str], *, write: bool = False
+) -> bytes:
     command = [
         str(executable),
         "--no-pager",
@@ -123,13 +181,23 @@ def _run(
         "core.fsmonitor=false",
         "-c",
         "core.untrackedCache=false",
+        "-c",
+        "gc.auto=0",
+        "-c",
+        "maintenance.auto=false",
         *args,
     ]
+    return _capture(command, root, _isolated_env(executable), write=write)
+
+
+def _capture(
+    command: list[str], cwd: Path, env: dict[str, str], *, write: bool = False
+) -> bytes:
     try:
         with TemporaryFile() as output:
             result = subprocess.run(
                 command,
-                cwd=root,
+                cwd=cwd,
                 env=env,
                 stdin=subprocess.DEVNULL,
                 stdout=output,
@@ -159,18 +227,27 @@ def _run(
 
 
 def _check_config(root: Path, executable: Path) -> None:
-    keys = _run(
-        root,
-        executable,
-        [
-            "config",
-            "--local",
-            "--no-includes",
-            "--name-only",
-            "--null",
-            "--list",
-        ],
-    )
+    # Do not start Git in the target repository before validating its config.
+    # --file + --no-includes reads only the specified file; the explicit neutral
+    # Git directory prevents accidental discovery in a parent directory.
+    with TemporaryDirectory(prefix="gitin-config-") as directory:
+        neutral = Path(directory)
+        keys = _capture(
+            [
+                str(executable),
+                f"--git-dir={neutral / 'absent'}",
+                "--no-pager",
+                "config",
+                "--file",
+                str(root / ".git" / "config"),
+                "--no-includes",
+                "--name-only",
+                "--null",
+                "--list",
+            ],
+            neutral,
+            _isolated_env(executable),
+        )
     for raw in keys.split(b"\0"):
         key = raw.decode("utf-8", errors="replace").lower()
         if not key or key in _CORE_KEYS:
@@ -244,6 +321,8 @@ def _trusted_query(database: Path, repository_id: int):
             executable = find_git()
             if executable is None:
                 raise CatalogError("No se encontró Git.")
+            if executable.is_relative_to(root):
+                raise CatalogError("Git no puede ejecutarse desde el repositorio.")
             _check_config(root, executable)
             try:
                 yield root, executable

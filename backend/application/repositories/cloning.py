@@ -75,6 +75,7 @@ def _clone(git: Path, url: str, target: Path) -> None:
             "GIT_ALLOW_PROTOCOL": protocol,
             "GIT_PROTOCOL_FROM_USER": "0",
             "GIT_NO_LAZY_FETCH": "1",
+            "GIT_NO_REPLACE_OBJECTS": "1",
         }
     )
     try:

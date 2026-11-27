@@ -256,3 +256,97 @@ def test_identity_validation_and_changed_preview(repository):
     save_identity(db, rid, "New Author", "new@example.invalid")
     with pytest.raises(CatalogError):
         create_commit(db, rid, "Stale author", preview["token"])
+
+
+def test_security_config_read_outside_repository(repository, monkeypatch):
+    from pathlib import Path
+
+    from backend.application.repositories import inspection
+
+    db, rid, root, git = repository
+    set_trust(db, rid, "trusted")
+    git("config", "include.path", str(root / "other-config"))
+    (root / "other-config").write_text("[core]\n\tbare = true\n", encoding="utf-8")
+    original = inspection._capture
+    calls = []
+
+    def capture(command, cwd, env, **kwargs):
+        calls.append(command)
+        assert not Path(cwd).is_relative_to(root)
+        assert "--file" in command and "--no-includes" in command
+        assert env["GIT_CONFIG_NOSYSTEM"] == "1"
+        return original(command, cwd, env, **kwargs)
+
+    monkeypatch.setattr(inspection, "_capture", capture)
+    with pytest.raises(CatalogError, match="Configuración Git"):
+        inspect_repository(db, rid)
+    assert len(calls) == 1
+
+
+@pytest.mark.parametrize(
+    "name", ["objects/info/alternates", "info/grafts", "config.worktree"]
+)
+def test_security_external_metadata_revokes_trust(repository, name):
+    db, rid, root, _ = repository
+    set_trust(db, rid, "trusted")
+    target = root / ".git" / name
+    target.parent.mkdir(exist_ok=True, parents=True)
+    target.write_text("external", encoding="utf-8")
+    with pytest.raises(CatalogError, match="Metadatos Git externos"):
+        inspect_repository(db, rid)
+    assert list_catalog(db)["repositories"][0]["trust_status"] == "pending"
+
+
+def test_security_hardlinked_config_rejected(repository):
+    import os
+
+    db, rid, root, _ = repository
+    set_trust(db, rid, "trusted")
+    config = root / ".git" / "config"
+    try:
+        os.link(config, root.parent / "linked-config")
+    except OSError:
+        pytest.skip("El sistema no admite enlaces físicos.")
+    with pytest.raises(CatalogError, match="enlaces físicos"):
+        inspect_repository(db, rid)
+    assert list_catalog(db)["repositories"][0]["trust_status"] == "pending"
+
+
+def test_security_redirected_index_rejected(repository):
+    db, rid, root, _ = repository
+    set_trust(db, rid, "trusted")
+    index = root / ".git" / "index"
+    external = root.parent / "external-index"
+    index.rename(external)
+    try:
+        index.symlink_to(external)
+    except OSError:
+        pytest.skip("El sistema no admite enlaces simbólicos.")
+    with pytest.raises(CatalogError, match="Metadatos Git redirigidos"):
+        inspect_repository(db, rid)
+    assert list_catalog(db)["repositories"][0]["trust_status"] == "pending"
+
+
+def test_security_git_executable_inside_repository_rejected(repository, monkeypatch):
+    from backend.application.repositories import inspection
+
+    db, rid, root, _ = repository
+    set_trust(db, rid, "trusted")
+    monkeypatch.setattr(inspection, "find_git", lambda: root / "git.exe")
+    with pytest.raises(CatalogError, match="Git no puede ejecutarse"):
+        inspect_repository(db, rid)
+
+
+def test_security_replacement_objects_ignored(repository):
+    from backend.application.repositories.inspection import _run, _trusted_query
+
+    db, rid, root, git = repository
+    set_trust(db, rid, "trusted")
+    (root / "tracked.txt").write_text("second", encoding="utf-8")
+    git("add", "tracked.txt")
+    git("commit", "-m", "second")
+    git("replace", "HEAD", "HEAD~1")
+    with _trusted_query(db, rid) as (path, executable):
+        raw = _run(path, executable, ["show", "-s", "--format=%s", "HEAD"])
+        assert raw.strip() == b"second"
+    assert inspect_history(db, rid)["commits"][0]["subject"] == "second"
