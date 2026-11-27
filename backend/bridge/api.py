@@ -15,6 +15,10 @@ from backend.application.repositories.catalog import (
 )
 from backend.application.repositories.cloning import clone_repository
 from backend.application.repositories.creation import create_repository
+from backend.application.repositories.dashboard import (
+    recent_activity,
+    repository_summary,
+)
 from backend.application.repositories.identity import get_identity, save_identity
 from backend.application.repositories.inspection import (
     inspect_diff,
@@ -168,6 +172,24 @@ class DesktopBridge:
             return {"ok": False, "message": str(exc)}
         except OSError, RuntimeError, sqlite3.Error:
             return {"ok": False, "message": "No se pudo actualizar la confianza."}
+
+    def get_dashboard_summary(self, repository_id: int) -> dict:
+        try:
+            data = repository_summary(get_application_paths().database, repository_id)
+            return {"ok": True, "data": data}
+        except CatalogError as exc:
+            return {"ok": False, "message": str(exc)}
+        except OSError, RuntimeError, sqlite3.Error, ValueError:
+            return {"ok": False, "message": "No se pudo consultar el estado."}
+
+    def get_dashboard_activity(self) -> dict:
+        try:
+            return {
+                "ok": True,
+                "data": recent_activity(get_application_paths().database),
+            }
+        except OSError, RuntimeError, sqlite3.Error:
+            return {"ok": False, "message": "No se pudo consultar la actividad."}
 
     def get_repository_status(self, repository_id: int) -> dict:
         """Read branch and file status only for trusted repositories."""

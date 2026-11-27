@@ -1,3 +1,4 @@
+import type { DashboardOperation, DashboardResponse, DashboardSummary } from '../../modules/dashboard/Dashboard'
 import type { StashAction, StashPreview, StashState } from '../../modules/repositories/StashPage'
 import type { TagAction, TagPreview, TagState } from '../../modules/repositories/TagsPage'
 import type { BranchAction, BranchPreview, BranchState } from '../../modules/repositories/BranchesPage'
@@ -44,6 +45,8 @@ declare global {
         save_repository_identity?: (id: number, name: string, email: string) => Promise<ReadResponse<GitIdentity>>
         get_app_info: () => Promise<AppInfo>
         get_git_info?: () => Promise<GitInfo>
+        get_dashboard_summary?: (id: number) => Promise<DashboardResponse<DashboardSummary>>
+        get_dashboard_activity?: () => Promise<DashboardResponse<DashboardOperation[]>>
         get_repository_catalog?: () => Promise<CatalogResponse>
         add_repository?: () => Promise<CatalogResponse>
         choose_clone_parent?: () => Promise<{ ok: boolean; path?: string; cancelled?: boolean; message?: string }>
