@@ -9,6 +9,7 @@ import { BranchesPage } from '../../modules/repositories/BranchesPage'
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { ArrowDown, ArrowUp, ChevronDown, ChevronUp, ExternalLink, FolderOpen, FolderGit2, GitBranch, LoaderCircle, PanelLeftClose, PanelLeftOpen, Plus, RefreshCw, Search, Settings, Star, Terminal } from 'lucide-react'
 import { navigation, type PageId } from '../../app/navigation'
+import { searchWorkspace, type WorkspaceSearchResult } from '../../app/workspaceSearch'
 import { useAppInfo } from '../../services/bridge/useAppInfo'
 import { Dashboard } from '../../modules/dashboard/Dashboard'
 import { SettingsPage } from '../../modules/settings/SettingsPage'
@@ -44,6 +45,7 @@ export function AppShell() {
   const sortedRepositories = useMemo(() => [...(catalog?.repositories ?? [])].sort((a, b) => b.is_favorite - a.is_favorite), [catalog])
   const selected = catalog?.repositories.find(r => r.id === selectedId)
   const searchRef = useRef<HTMLInputElement>(null)
+  const searchResultsRef = useRef<HTMLDivElement>(null)
   const { info, connection, git } = useAppInfo()
   useEffect(() => {
     if (connection !== 'connected') return
@@ -197,7 +199,15 @@ export function AppShell() {
     : git?.status === 'not_found' ? 'Git no encontrado'
     : git?.status === 'error' ? 'Git: error de detección' : 'Git: pendiente de consulta'
   const current = navigation.find(item => item.id === page) ?? navigation[0]
-  const matches = navigation.filter(item => item.label.toLocaleLowerCase('es').includes(query.trim().toLocaleLowerCase('es')))
+  const matches = useMemo(() => searchWorkspace(query, navigation, catalog?.repositories ?? []), [query, catalog])
+  const trustLabel = selected ? { pending: 'Pendiente de autorización', trusted: 'Autorizado', restricted: 'Restringido' }[selected.trust_status] : ''
+  const gitActionsDisabled = connection !== 'connected' || selected?.trust_status !== 'trusted' || runningRepositories.has(selected?.id ?? -1)
+
+  function openSearchResult(result: WorkspaceSearchResult<PageId>) {
+    if (result.kind === 'section') navigate(result.id)
+    else selectRepository(result.id)
+    document.getElementById('main-content')?.focus()
+  }
 
   useEffect(() => {
     const media = window.matchMedia('(prefers-color-scheme: dark)')
@@ -223,14 +233,33 @@ export function AppShell() {
 
   return (
     <div className={`app-shell ${compact ? 'compact' : ''}`} data-density={density}>
+      <a className="skip-link" href="#main-content">Ir al contenido</a>
       <header className="topbar">
         <div className="brand"><div className="brand-mark"><GitBranch size={21} aria-hidden="true" /></div><strong>Gitin<span>WorkSpace</span></strong></div>
         <div className="workspace-control"><span>Workspace</span><select className="workspace-select" aria-label="Espacio de trabajo activo" disabled={!catalog || busy || !window.pywebview?.api.manage_workspace} value={catalog?.workspace.id ?? ''} onChange={event => void manageWorkspace('switch', Number(event.target.value))}>{catalog ? catalog.workspaces.map(w => <option key={w.id} value={w.id}>{w.name}</option>) : <option value="">Sin seleccionar</option>}</select></div>
-        <div className="search-wrap">
-          <form className="global-search" onSubmit={event => { event.preventDefault(); if (matches.length === 1) navigate(matches[0].id) }}>
-            <Search size={17} aria-hidden="true" /><input ref={searchRef} aria-label="Buscar secciones" placeholder="Buscar secciones..." value={query} onChange={event => setQuery(event.target.value)} onKeyDown={event => { if (event.key === 'Escape') setQuery('') }} /><kbd>Ctrl K</kbd>
+        <div className="search-wrap" onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setQuery('') }}>
+          <form className="global-search" role="search" onSubmit={event => { event.preventDefault(); if (matches.length === 1) openSearchResult(matches[0]); else searchResultsRef.current?.querySelector('button')?.focus() }}>
+            <Search size={17} aria-hidden="true" /><input ref={searchRef} aria-label="Buscar secciones y repositorios" placeholder="Buscar proyectos o secciones…" value={query} onChange={event => setQuery(event.target.value)} onKeyDown={event => {
+              if (event.key === 'Escape') setQuery('')
+              if (event.key === 'ArrowDown' && matches.length) { event.preventDefault(); searchResultsRef.current?.querySelector('button')?.focus() }
+            }} /><kbd>Ctrl K</kbd>
           </form>
-          {query.trim() && <div className="search-results">{matches.length ? matches.map(item => <button type="button" key={item.id} onClick={() => navigate(item.id)}>{item.label}</button>) : <p>Sin coincidencias</p>}</div>}
+          {query.trim() && <div className="search-results" ref={searchResultsRef} onKeyDown={event => {
+            if (event.key === 'Escape') { event.preventDefault(); searchRef.current?.focus(); setQuery(''); return }
+            if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return
+            const buttons = Array.from(event.currentTarget.querySelectorAll('button'))
+            const index = buttons.findIndex(button => button === document.activeElement)
+            if (index < 0) return
+            event.preventDefault()
+            if (event.key === 'ArrowUp' && index === 0) searchRef.current?.focus()
+            else buttons[Math.max(0, Math.min(buttons.length - 1, index + (event.key === 'ArrowDown' ? 1 : -1)))]?.focus()
+          }}>
+            <p className="search-caption" role="status">{matches.length ? `Resultados (${matches.length}${matches.length === 10 ? ' máx.' : ''})` : 'Sin coincidencias'}</p>
+            {matches.map(item => <button type="button" key={`${item.kind}:${item.id}`} onClick={() => openSearchResult(item)}>
+              {item.kind === 'repository' ? <FolderGit2 size={17} aria-hidden="true" /> : <Search size={17} aria-hidden="true" />}
+              <span><strong>{item.label}</strong><small>{item.kind === 'repository' ? item.path : 'Sección'}</small></span>
+            </button>)}
+          </div>}
         </div>
         <NotificationCenter onOperations={() => navigate('operations')} />
         <button type="button" className="button top-settings" aria-label="Configuración" onClick={() => navigate('settings')} title="Configuración"><Settings size={18} aria-hidden="true" /></button>
@@ -238,13 +267,29 @@ export function AppShell() {
       <aside className="sidebar">
         <div className="sidebar-heading"><span>WORKSPACE</span><button type="button" className="icon-button" aria-label={compact ? 'Expandir barra lateral' : 'Compactar barra lateral'} disabled={appearanceDisabled} onClick={() => changePreference('sidebar_compact', !compact)}>{compact ? <PanelLeftOpen size={18} /> : <PanelLeftClose size={18} />}</button></div>
         <nav aria-label="Navegación principal">{navigation.map(({ id, label, icon: Icon }) => <button type="button" key={id} className={`nav-item ${page === id ? 'active' : ''}`} title={label} aria-label={label} aria-current={page === id ? 'page' : undefined} onClick={() => navigate(id)}><Icon size={20} aria-hidden="true" /><span>{label}</span></button>)}</nav>
-        <div className="projects"><h3>Mis proyectos</h3>{catalog?.repositories.length ? sortedRepositories.map(repo => <button type="button" key={repo.id} className={`nav-item project-item ${selectedId === repo.id ? 'active' : ''}`} title={repo.path} onClick={() => selectRepository(repo.id)}><FolderGit2 size={17} /><span>{repo.name}</span>{runningRepositories.has(repo.id) && <LoaderCircle size={14} className="task-spinner" aria-label="Tarea en curso" />}{repo.is_favorite === 1 && <Star className="project-favorite" size={13} fill="currentColor" aria-label="Favorito" />}</button>) : <p>{catalog ? 'Sin repositorios registrados.' : 'Catálogo pendiente de conexión.'}</p>}</div>
+        <div className="projects"><h3>Mis proyectos</h3>{catalog?.repositories.length ? sortedRepositories.map(repo => <button type="button" key={repo.id} className={`nav-item project-item ${page === 'repositories' && selectedId === repo.id ? 'active' : ''}`} title={repo.path} aria-label={`Abrir repositorio ${repo.name}`} aria-current={page === 'repositories' && selectedId === repo.id ? 'true' : undefined} onClick={() => selectRepository(repo.id)}><FolderGit2 size={17} /><span>{repo.name}</span>{runningRepositories.has(repo.id) && <LoaderCircle size={14} className="task-spinner" aria-label="Tarea en curso" />}{repo.is_favorite === 1 && <Star className="project-favorite" size={13} fill="currentColor" aria-label="Favorito" />}</button>) : <p>{catalog ? 'Sin repositorios registrados.' : 'Catálogo pendiente de conexión.'}</p>}</div>
         <button type="button" className="button add-repo" disabled={!catalogAvailable || busy} title="Registrar repositorio local" onClick={() => void addRepository()}><Plus size={18} /><span>Agregar repositorio</span></button>
       </aside>
       <div className="workspace-body">
-        <header className="context-header"><div><span className="eyebrow">GITINWORKSPACE</span><h1><current.icon size={25} aria-hidden="true" />{current.label}</h1></div><div className="toolbar" aria-label="Acciones Git"><button className="button" disabled={selected?.trust_status !== 'trusted' || runningRepositories.has(selected?.id ?? -1)} onClick={() => openSync('fetch')}><RefreshCw size={16} />Fetch</button><button className="button" disabled={selected?.trust_status !== 'trusted' || runningRepositories.has(selected?.id ?? -1)} onClick={() => openSync('pull')}><ArrowDown size={16} />Pull</button><button className="button" disabled={selected?.trust_status !== 'trusted' || runningRepositories.has(selected?.id ?? -1)} onClick={() => openSync('push')}><ArrowUp size={16} />Push</button><button type="button" className="button primary" disabled={toolsDisabled || !preferencesReady} title={`Abrir con ${editorLabels[editor]}`} onClick={() => void openTool(editor)}><ExternalLink size={16} />Abrir editor</button><button type="button" className="button" disabled={toolsDisabled} title="Abrir terminal CMD en el repositorio" aria-label="Abrir terminal CMD" onClick={() => void openTool('terminal')}><Terminal size={16} /></button><button type="button" className="button" disabled={toolsDisabled} title="Abrir carpeta en el Explorador" aria-label="Abrir carpeta en el Explorador" onClick={() => void openTool('explorer')}><FolderOpen size={16} /></button></div></header>
+        <header className="context-header">
+          <div className="context-title"><span className="eyebrow">{catalog?.workspace.name ?? 'GitinWorkSpace'}</span><h1><current.icon size={24} aria-hidden="true" />{current.label}</h1>
+            {page === 'repositories' && <div className="repository-context">{selected ? <><FolderGit2 size={15} aria-hidden="true" /><strong title={selected.path}>{selected.name}</strong><span className={`trust-label ${selected.trust_status}`}>{trustLabel}</span></> : <span>Seleccioná o agregá un repositorio para comenzar.</span>}</div>}
+          </div>
+          {page === 'repositories' && selected && <div className="toolbar" role="group" aria-label={`Acciones Git para ${selected.name}`}>
+            <div className="toolbar-group" role="group" aria-label="Sincronización">
+              <button className="button" title="Actualizar referencias remotas sin integrar cambios" disabled={gitActionsDisabled} onClick={() => openSync('fetch')}><RefreshCw size={16} aria-hidden="true" />Fetch</button>
+              <button className="button" title="Descargar e integrar cambios mediante fast-forward" disabled={gitActionsDisabled} onClick={() => openSync('pull')}><ArrowDown size={16} aria-hidden="true" />Pull</button>
+              <button className="button" title="Publicar commits locales" disabled={gitActionsDisabled} onClick={() => openSync('push')}><ArrowUp size={16} aria-hidden="true" />Push</button>
+            </div>
+            <div className="toolbar-group" role="group" aria-label="Herramientas externas">
+              <button type="button" className="button primary" disabled={toolsDisabled || !preferencesReady} title={`Abrir con ${editorLabels[editor]}`} onClick={() => void openTool(editor)}><ExternalLink size={16} aria-hidden="true" />Abrir editor</button>
+              <button type="button" className="button" disabled={toolsDisabled} title="Abrir terminal CMD en el repositorio" aria-label="Abrir terminal CMD" onClick={() => void openTool('terminal')}><Terminal size={16} aria-hidden="true" /></button>
+              <button type="button" className="button" disabled={toolsDisabled} title="Abrir carpeta en el Explorador" aria-label="Abrir carpeta en el Explorador" onClick={() => void openTool('explorer')}><FolderOpen size={16} aria-hidden="true" /></button>
+            </div>
+          </div>}
+        </header>
         {page === 'repositories' && <div className="repo-tabs" aria-label="Vistas del repositorio">{repoTabs.map(tab => <button type="button" key={tab} className={repoView === tab ? 'active' : ''} aria-pressed={repoView === tab} disabled={tab !== 'Resumen' && (!selected || !['Cambios', 'Historial', 'Remotos', 'Ramas', 'Tags', 'Stash'].includes(tab))} onClick={() => { if (tab === 'Resumen' || tab === 'Cambios' || tab === 'Historial' || tab === 'Remotos' || tab === 'Ramas' || tab === 'Tags' || tab === 'Stash') { setSyncIntent(null); setRepoView(tab) } }}>{tab === 'Cambios' ? 'Commit' : tab}</button>)}</div>}
-        <main className={`content ${page === 'repositories' && selected && repoView === 'Cambios' ? 'changes-content' : ''}`} id="main-content">
+        <main className={`content ${page === 'repositories' && selected && repoView === 'Cambios' ? 'changes-content' : ''}`} id="main-content" tabIndex={-1}>
           {preferenceError && <div className="catalog-error preference-warning" role="alert">{preferenceError}<button type="button" className="button" onClick={() => setPreferenceError('')}>Cerrar</button></div>}
           {catalogError && <p className="catalog-error" role="alert">{catalogError}</p>}
           <RepositoryTaskGate key={`${page}:${selectedId ?? 0}:${page === 'repositories' ? repoView : ''}`} repositoryId={page === 'repositories' || page === 'settings' ? selectedId : null}>
