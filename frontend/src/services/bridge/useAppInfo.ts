@@ -5,7 +5,7 @@ import type { BranchAction, BranchPreview, BranchState } from '../../modules/rep
 import type { GitIdentity } from '../../modules/repositories/IdentityEditor'
 import type { SyncAction, SyncPreview, SyncResponse, SyncState } from '../../modules/repositories/SyncPage'
 import { useEffect, useState } from 'react'
-import type { CatalogResponse, StatusResponse } from '../../modules/repositories/CatalogPage'
+import type { CatalogResponse, StatusResponse, WorkspaceAction } from '../../modules/repositories/CatalogPage'
 
 import type { CommitPreview, DiffData, ReadResponse } from '../../modules/repositories/RepositoryReadPage'
 
@@ -47,6 +47,7 @@ declare global {
         get_git_info?: () => Promise<GitInfo>
         get_dashboard_summary?: (id: number) => Promise<DashboardResponse<DashboardSummary>>
         get_dashboard_activity?: () => Promise<DashboardResponse<DashboardOperation[]>>
+        manage_workspace?: (action: WorkspaceAction, workspaceId: number, name: string, repositoryId: number) => Promise<CatalogResponse>
         get_repository_catalog?: () => Promise<CatalogResponse>
         add_repository?: () => Promise<CatalogResponse>
         choose_clone_parent?: () => Promise<{ ok: boolean; path?: string; cancelled?: boolean; message?: string }>

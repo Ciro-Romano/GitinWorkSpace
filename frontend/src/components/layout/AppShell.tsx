@@ -1,3 +1,4 @@
+import { WorkspacePage } from '../../modules/workspaces/WorkspacePage'
 import { StashPage } from '../../modules/repositories/StashPage'
 import { TagsPage } from '../../modules/repositories/TagsPage'
 import { BranchesPage } from '../../modules/repositories/BranchesPage'
@@ -8,7 +9,7 @@ import { useAppInfo } from '../../services/bridge/useAppInfo'
 import { Dashboard } from '../../modules/dashboard/Dashboard'
 import { SettingsPage } from '../../modules/settings/SettingsPage'
 import { EmptyState } from '../ui/EmptyState'
-import { CatalogPage, type Catalog } from '../../modules/repositories/CatalogPage'
+import { CatalogPage, type Catalog, type WorkspaceAction } from '../../modules/repositories/CatalogPage'
 
 import { SyncPage, type SyncAction } from '../../modules/repositories/SyncPage'
 import { HistoryPage } from '../../modules/repositories/HistoryPage'
@@ -50,6 +51,30 @@ export function AppShell() {
     void load()
     return () => { active = false }
   }, [connection])
+
+  function updateCatalog(next: Catalog) {
+    setCatalog(current => current && current.workspace.id !== next.workspace.id ? current : next)
+  }
+
+  async function manageWorkspace(action: WorkspaceAction, wid: number, name = '', rid = 0): Promise<boolean> {
+    if (busy) return false
+    setBusy(true)
+    setCatalogError('')
+    try {
+      const result = await window.pywebview?.api.manage_workspace?.(action, wid, name, rid)
+      if (!result?.ok || !result.data) throw new Error(result?.message ?? 'No se pudo actualizar el espacio.')
+      setCatalog(result.data)
+      if (result.data.workspace.id !== catalog?.workspace.id || !result.data.repositories.some(r => r.id === selectedId)) {
+        setSelectedId(null)
+        setRepoView('Resumen')
+        setSyncIntent(null)
+      }
+      return true
+    } catch (err) {
+      setCatalogError(err instanceof Error ? err.message : 'Error al actualizar el espacio.')
+      return false
+    } finally { setBusy(false) }
+  }
 
   async function addRepository() {
     if (busy) return
@@ -106,7 +131,7 @@ export function AppShell() {
     <div className={`app-shell ${compact ? 'compact' : ''}`}>
       <header className="topbar">
         <div className="brand"><div className="brand-mark"><GitBranch size={21} aria-hidden="true" /></div><strong>Gitin<span>WorkSpace</span></strong></div>
-        <div className="workspace-control"><span>Workspace</span><button type="button" className="button" disabled title="Disponible en F04"><FolderGit2 size={16} /> {catalog?.workspace.name ?? 'Sin seleccionar'} <ChevronDown size={14} /></button></div>
+        <div className="workspace-control"><span>Workspace</span><select className="workspace-select" aria-label="Espacio de trabajo activo" disabled={!catalog || busy || !window.pywebview?.api.manage_workspace} value={catalog?.workspace.id ?? ''} onChange={event => void manageWorkspace('switch', Number(event.target.value))}>{catalog ? catalog.workspaces.map(w => <option key={w.id} value={w.id}>{w.name}</option>) : <option value="">Sin seleccionar</option>}</select></div>
         <div className="search-wrap">
           <form className="global-search" onSubmit={event => { event.preventDefault(); if (matches.length === 1) navigate(matches[0].id) }}>
             <Search size={17} aria-hidden="true" /><input ref={searchRef} aria-label="Buscar secciones" placeholder="Buscar secciones..." value={query} onChange={event => setQuery(event.target.value)} onKeyDown={event => { if (event.key === 'Escape') setQuery('') }} /><kbd>Ctrl K</kbd>
@@ -126,11 +151,12 @@ export function AppShell() {
         {page === 'repositories' && <div className="repo-tabs" aria-label="Vistas del repositorio">{repoTabs.map(tab => <button type="button" key={tab} className={repoView === tab ? 'active' : ''} aria-pressed={repoView === tab} disabled={tab !== 'Resumen' && (!selected || !['Cambios', 'Historial', 'Remotos', 'Ramas', 'Tags', 'Stash'].includes(tab))} onClick={() => { if (tab === 'Resumen' || tab === 'Cambios' || tab === 'Historial' || tab === 'Remotos' || tab === 'Ramas' || tab === 'Tags' || tab === 'Stash') { setSyncIntent(null); setRepoView(tab) } }}>{tab === 'Cambios' ? 'Commit' : tab}</button>)}</div>}
         <main className={`content ${page === 'repositories' && selected && repoView === 'Cambios' ? 'changes-content' : ''}`} id="main-content">
           {catalogError && <p className="catalog-error" role="alert">{catalogError}</p>}
+          {page === 'workspaces' && <WorkspacePage key={catalog?.workspace.id ?? 0} catalog={catalog} busy={busy} onAction={manageWorkspace} />}
           {page === 'dashboard' && <Dashboard catalog={catalog} connected={connection === 'connected'} onSelect={selectRepository} onRepositories={() => navigate('repositories')} />}
           {page === 'settings' && <SettingsPage theme={theme} onTheme={setTheme} compact={compact} onCompact={setCompact} git={git} repository={selected} />}
-          {(page === 'favorites' || (page === 'repositories' && (repoView === 'Resumen' || !selected))) && <CatalogPage repositories={catalog?.repositories ?? []} selectedId={selectedId} onSelect={id => { setSelectedId(id); setRepoView('Resumen') }} favorites={page === 'favorites'} onAdd={() => void addRepository()} busy={busy} available={catalogAvailable} onCatalog={setCatalog} />}
-          {page === 'repositories' && selected && repoView === 'Cambios' && <RepositoryReadPage key={`${selected.id}:${selected.trust_status}:${repoView}`} repository={selected} view={repoView} onCatalog={setCatalog} />}
-          {page === 'repositories' && selected && repoView === 'Historial' && <HistoryPage key={`${selected.id}:${selected.trust_status}`} repository={selected} onCatalog={setCatalog} />}
+          {(page === 'favorites' || (page === 'repositories' && (repoView === 'Resumen' || !selected))) && <CatalogPage repositories={catalog?.repositories ?? []} selectedId={selectedId} onSelect={id => { setSelectedId(id); setRepoView('Resumen') }} favorites={page === 'favorites'} onAdd={() => void addRepository()} busy={busy} available={catalogAvailable} onCatalog={updateCatalog} />}
+          {page === 'repositories' && selected && repoView === 'Cambios' && <RepositoryReadPage key={`${selected.id}:${selected.trust_status}:${repoView}`} repository={selected} view={repoView} onCatalog={updateCatalog} />}
+          {page === 'repositories' && selected && repoView === 'Historial' && <HistoryPage key={`${selected.id}:${selected.trust_status}`} repository={selected} onCatalog={updateCatalog} />}
           {page === 'repositories' && selected && repoView === 'Ramas' && <BranchesPage key={`${selected.id}:${selected.trust_status}`} repository={selected} onPublish={() => openSync('push')} />}
           {page === 'repositories' && selected && repoView === 'Stash' && <StashPage key={`${selected.id}:${selected.trust_status}`} repository={selected} />}
           {page === 'repositories' && selected && repoView === 'Tags' && <TagsPage key={`${selected.id}:${selected.trust_status}`} repository={selected} />}

@@ -13,9 +13,14 @@ export interface Repository {
   is_favorite: number
 }
 
+export interface Workspace { id: number; name: string; repository_count: number }
+export type WorkspaceAction = 'create' | 'switch' | 'rename' | 'delete' | 'attach' | 'detach'
+
 export interface Catalog {
   workspace: { id: number; name: string }
   repositories: Repository[]
+  workspaces: Workspace[]
+  available_repositories: Pick<Repository, 'id' | 'name' | 'path'>[]
 }
 
 export interface CatalogResponse {

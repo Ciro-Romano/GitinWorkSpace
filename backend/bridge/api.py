@@ -11,6 +11,7 @@ from backend.application.repositories.branches import (
 from backend.application.repositories.catalog import (
     CatalogError,
     list_catalog,
+    manage_workspace,
     register_repository,
 )
 from backend.application.repositories.cloning import clone_repository
@@ -73,6 +74,26 @@ class DesktopBridge:
             return {"ok": True, "data": list_catalog(get_application_paths().database)}
         except CatalogError, OSError, RuntimeError, sqlite3.Error:
             return {"ok": False, "message": "No se pudo consultar el catálogo local."}
+
+    def manage_workspace(
+        self,
+        action: str,
+        workspace_id: int = 0,
+        name: str = "",
+        repository_id: int = 0,
+    ) -> dict:
+        if not self._catalog_dialog_lock.acquire(blocking=False):
+            return {"ok": False, "message": "Ya hay una operación en curso."}
+        try:
+            database = get_application_paths().database
+            manage_workspace(database, action, workspace_id, name, repository_id)
+            return {"ok": True, "data": list_catalog(database)}
+        except CatalogError as exc:
+            return {"ok": False, "message": str(exc)}
+        except OSError, RuntimeError, sqlite3.Error:
+            return {"ok": False, "message": "No se pudo actualizar el espacio."}
+        finally:
+            self._catalog_dialog_lock.release()
 
     def add_repository(self) -> dict:
         """Select a folder and register it without invoking Git."""

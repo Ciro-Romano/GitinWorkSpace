@@ -3,7 +3,7 @@
 import re
 from pathlib import Path
 
-from backend.application.repositories.catalog import CatalogError
+from backend.application.repositories.catalog import CatalogError, active_workspace
 from backend.application.repositories.inspection import _run, _trusted_query
 from backend.infrastructure.persistence.sqlite.database import database_connection
 
@@ -64,14 +64,14 @@ def repository_summary(database: Path, repository_id: int) -> dict:
 
 
 def recent_activity(database: Path) -> list[dict]:
-    """Return the latest 12 operations for registered General repositories."""
+    """Return the latest 12 operations for registered active-workspace repositories."""
     with database_connection(database) as connection:
         rows = connection.execute(
             "SELECT o.id, o.repository_id, r.name AS repository_name, "
             "o.operation_type, o.status, o.started_at "
             "FROM operations o JOIN repositories r ON r.id = o.repository_id "
             "JOIN workspace_repositories a ON a.repository_id = r.id "
-            "JOIN workspaces w ON w.id = a.workspace_id "
-            "WHERE w.normalized_name = 'general' ORDER BY o.id DESC LIMIT 12"
+            "WHERE a.workspace_id = ? ORDER BY o.id DESC LIMIT 12",
+            (active_workspace(connection)["id"],),
         ).fetchall()
     return [dict(row) for row in rows]
