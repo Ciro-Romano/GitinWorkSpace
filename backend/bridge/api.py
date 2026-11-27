@@ -3,6 +3,12 @@ import sqlite3
 from pathlib import Path
 from threading import Lock
 
+from backend.application.preferences import (
+    PreferenceError,
+    get_preferences,
+    save_last_repository,
+    save_preference,
+)
 from backend.application.repositories.branches import (
     execute_branch,
     list_branches,
@@ -69,6 +75,36 @@ class DesktopBridge:
 
     def __init__(self) -> None:
         self._catalog_dialog_lock = Lock()
+
+    def get_interface_preferences(self) -> dict:
+        try:
+            data = get_preferences(get_application_paths().database)
+            return {"ok": True, "data": data}
+        except OSError, RuntimeError, sqlite3.Error, ValueError:
+            return {"ok": False, "message": "No se pudieron cargar las preferencias."}
+
+    def save_interface_preference(self, key: str, value: object) -> dict:
+        try:
+            save_preference(get_application_paths().database, key, value)
+            return {"ok": True}
+        except PreferenceError as exc:
+            return {"ok": False, "message": str(exc)}
+        except OSError, RuntimeError, sqlite3.Error, ValueError:
+            return {"ok": False, "message": "No se pudo guardar la preferencia."}
+
+    def save_last_repository(self, workspace_id: int, repository_id: int) -> dict:
+        try:
+            save_last_repository(
+                get_application_paths().database, workspace_id, repository_id
+            )
+            return {"ok": True}
+        except PreferenceError as exc:
+            return {"ok": False, "message": str(exc)}
+        except OSError, RuntimeError, sqlite3.Error, ValueError:
+            return {
+                "ok": False,
+                "message": "No se pudo guardar el repositorio seleccionado.",
+            }
 
     def get_repository_catalog(self) -> dict:
         """Read only the local application catalog."""

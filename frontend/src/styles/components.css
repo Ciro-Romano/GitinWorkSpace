@@ -126,3 +126,14 @@
 .favorite-toggle.marked, .project-favorite { color: var(--amber); }
 .project-favorite { flex-shrink: 0; }
 .compact .project-favorite { display: none; }
+
+/* Persistent visual density; keep text size and diff readability unchanged. */
+.app-shell[data-density="compact"] .button { padding-block: 5px; }
+.app-shell[data-density="compact"] .setting-row { padding-block: 12px; }
+.app-shell[data-density="compact"] .catalog-list { gap: 5px; padding-block: 9px; }
+.app-shell[data-density="compact"] .catalog-row { padding-block: 8px; }
+.app-shell[data-density="compact"] .metric-card { padding: 10px; }
+.app-shell[data-density="compact"] .project-item { padding-block: 5px; }
+.app-shell[data-density="compact"] .panel > h3 { padding-block: 9px; }
+.app-shell[data-density="compact"] .inspection-file { padding-block: 5px; }
+.preference-warning { display: flex; align-items: center; justify-content: space-between; gap: 12px; }

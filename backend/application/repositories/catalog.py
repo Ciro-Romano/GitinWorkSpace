@@ -7,6 +7,7 @@ import unicodedata
 from datetime import UTC, datetime
 from pathlib import Path
 
+from backend.application.preferences import forget_repository, last_repository
 from backend.infrastructure.persistence.sqlite.database import database_connection
 
 
@@ -53,6 +54,7 @@ def list_catalog(database: Path) -> dict:
         ).fetchall()
         return {
             "workspace": dict(workspace),
+            "last_repository_id": last_repository(connection, workspace["id"]),
             "workspaces": [dict(w) for w in spaces],
             "repositories": [dict(r) for r in rows],
             "available_repositories": [dict(r) for r in available],
@@ -176,6 +178,7 @@ def manage_workspace(
                                 "WHERE normalized_name='general'"
                             ).fetchone()
                             _set_active(connection, general["id"], now)
+                        forget_repository(connection, workspace_id)
                         connection.execute(
                             "DELETE FROM workspaces WHERE id=?", (workspace_id,)
                         )
@@ -197,6 +200,7 @@ def manage_workspace(
                                 "Agregá el repositorio a otro espacio "
                                 "antes de quitarlo."
                             )
+                        forget_repository(connection, workspace_id, repository_id)
                         connection.execute(
                             "DELETE FROM workspace_repositories WHERE workspace_id=? "
                             "AND repository_id=?",

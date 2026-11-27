@@ -20,6 +20,7 @@ export type WorkspaceAction = 'create' | 'switch' | 'rename' | 'delete' | 'attac
 export interface Catalog {
   workspace: { id: number; name: string }
   repositories: Repository[]
+  last_repository_id?: number | null
   workspaces: Workspace[]
   available_repositories: Pick<Repository, 'id' | 'name' | 'path'>[]
 }
