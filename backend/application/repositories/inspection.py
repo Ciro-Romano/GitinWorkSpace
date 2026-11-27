@@ -311,13 +311,25 @@ def inspect_diff(database: Path, repository_id: int, path: str, area: str) -> di
         return {"path": path, "area": area, "text": raw.decode("utf-8", "replace")}
 
 
-def inspect_history(database: Path, repository_id: int) -> dict:
-    """Return up to 50 commits reachable from HEAD, without external signatures."""
+def inspect_history(
+    database: Path, repository_id: int, scope: str = "head", limit: int = 50
+) -> dict:
+    """Return a bounded, topologically ordered DAG and local reference labels."""
+    if (
+        scope not in ("head", "all")
+        or type(limit) is not int
+        or limit not in (50, 100, 200)
+    ):
+        raise CatalogError("Alcance o límite del historial inválido.")
     with _trusted_query(database, repository_id) as (root, executable):
         status = _status(root, executable)
-        # rev-parse failure is an error except for a verified unborn branch.
+        head = None
         try:
-            _run(root, executable, ["rev-parse", "--verify", "HEAD^{commit}"])
+            head = (
+                _run(root, executable, ["rev-parse", "--verify", "HEAD^{commit}"])
+                .decode("ascii")
+                .strip()
+            )
         except CatalogError:
             raw = _run(
                 root,
@@ -332,38 +344,99 @@ def inspect_history(database: Path, repository_id: int) -> dict:
                     "--no-renames",
                 ],
             )
-            if raw.startswith(b"## No commits yet on "):
-                return {"branch": status["branch"], "commits": [], "has_more": False}
-            raise
-        raw = _run(
+            if not raw.startswith(b"## No commits yet on "):
+                raise
+        refs = {}
+        raw_refs = _run(
             root,
             executable,
             [
-                "log",
-                "-51",
-                "-z",
-                "--no-show-signature",
-                "--no-notes",
-                "--no-decorate",
-                "--no-color",
-                "--no-patch",
-                "--format=%H%x00%an%x00%aI%x00%s",
-                "HEAD",
-                "--",
+                "--no-replace-objects",
+                "for-each-ref",
+                "--format=%(refname)%00%(objectname)%00%(objecttype)"
+                "%00%(*objectname)%00%(*objecttype)%00%(symref)",
+                "refs/heads/",
+                "refs/remotes/",
+                "refs/tags/",
             ],
         )
-        fields = raw.decode("utf-8", "replace").split("\0")
-        if fields[-1] == "":
-            fields.pop()
-        if len(fields) % 4:
-            raise CatalogError("Respuesta de historial Git no reconocida.")
-        keys = ("hash", "author", "date", "subject")
-        commits = [
-            dict(zip(keys, fields[i : i + 4], strict=True))
-            for i in range(0, len(fields), 4)
-        ]
+        for line in raw_refs.split(b"\n"):
+            if not line:
+                continue
+            ref, oid, kind, peeled, peeled_kind, symbolic = line.decode(
+                "utf-8", "replace"
+            ).split("\0")
+            if symbolic:
+                continue
+            target = (
+                oid if kind == "commit" else peeled if peeled_kind == "commit" else None
+            )
+            if target is None:
+                continue
+            for prefix, label in (
+                ("refs/heads/", "local"),
+                ("refs/remotes/", "remote"),
+                ("refs/tags/", "tag"),
+            ):
+                if ref.startswith(prefix):
+                    refs.setdefault(target, []).append(
+                        {
+                            "name": ref.removeprefix(prefix),
+                            "kind": label,
+                        }
+                    )
+                    break
+        revisions = ["--branches", "--remotes", "--tags"] if scope == "all" else []
+        if head:
+            revisions.append(head)
+        commits = []
+        if revisions:
+            raw = _run(
+                root,
+                executable,
+                [
+                    "--no-replace-objects",
+                    "log",
+                    f"-{limit + 1}",
+                    "--topo-order",
+                    "-z",
+                    "--no-show-signature",
+                    "--no-notes",
+                    "--no-decorate",
+                    "--no-color",
+                    "--no-patch",
+                    "--format=%H%x00%P%x00%an%x00%aI%x00%s",
+                    *revisions,
+                    "--",
+                ],
+            )
+            fields = raw.decode("utf-8", "replace").split("\0")
+            if fields[-1] == "":
+                fields.pop()
+            if len(fields) % 5:
+                raise CatalogError("Respuesta de historial Git no reconocida.")
+            for i in range(0, len(fields), 5):
+                oid, parents, author, date, subject = fields[i : i + 5]
+                commits.append(
+                    {
+                        "hash": oid,
+                        "parents": parents.split(),
+                        "author": author,
+                        "date": date,
+                        "subject": subject,
+                        "refs": refs.get(oid, []),
+                    }
+                )
+        shallow = (
+            _run(root, executable, ["rev-parse", "--is-shallow-repository"]).strip()
+            == b"true"
+        )
         return {
             "branch": status["branch"],
-            "commits": commits[:50],
-            "has_more": len(commits) > 50,
+            "head": head,
+            "scope": scope,
+            "limit": limit,
+            "commits": commits[:limit],
+            "has_more": len(commits) > limit,
+            "shallow": shallow,
         }

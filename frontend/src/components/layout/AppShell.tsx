@@ -11,6 +11,7 @@ import { EmptyState } from '../ui/EmptyState'
 import { CatalogPage, type Catalog } from '../../modules/repositories/CatalogPage'
 
 import { SyncPage, type SyncAction } from '../../modules/repositories/SyncPage'
+import { HistoryPage } from '../../modules/repositories/HistoryPage'
 import { RepositoryReadPage } from '../../modules/repositories/RepositoryReadPage'
 
 const repoTabs = ['Resumen', 'Cambios', 'Historial', 'Ramas', 'Tags', 'Stash', 'Remotos']
@@ -128,7 +129,8 @@ export function AppShell() {
           {page === 'dashboard' && <Dashboard repositoryCount={catalog?.repositories.length} />}
           {page === 'settings' && <SettingsPage theme={theme} onTheme={setTheme} compact={compact} onCompact={setCompact} git={git} repository={selected} />}
           {(page === 'favorites' || (page === 'repositories' && (repoView === 'Resumen' || !selected))) && <CatalogPage repositories={catalog?.repositories ?? []} selectedId={selectedId} onSelect={id => { setSelectedId(id); setRepoView('Resumen') }} favorites={page === 'favorites'} onAdd={() => void addRepository()} busy={busy} available={catalogAvailable} onCatalog={setCatalog} />}
-          {page === 'repositories' && selected && (repoView === 'Cambios' || repoView === 'Historial') && <RepositoryReadPage key={`${selected.id}:${selected.trust_status}:${repoView}`} repository={selected} view={repoView} onCatalog={setCatalog} />}
+          {page === 'repositories' && selected && repoView === 'Cambios' && <RepositoryReadPage key={`${selected.id}:${selected.trust_status}:${repoView}`} repository={selected} view={repoView} onCatalog={setCatalog} />}
+          {page === 'repositories' && selected && repoView === 'Historial' && <HistoryPage key={`${selected.id}:${selected.trust_status}`} repository={selected} onCatalog={setCatalog} />}
           {page === 'repositories' && selected && repoView === 'Ramas' && <BranchesPage key={`${selected.id}:${selected.trust_status}`} repository={selected} onPublish={() => openSync('push')} />}
           {page === 'repositories' && selected && repoView === 'Stash' && <StashPage key={`${selected.id}:${selected.trust_status}`} repository={selected} />}
           {page === 'repositories' && selected && repoView === 'Tags' && <TagsPage key={`${selected.id}:${selected.trust_status}`} repository={selected} />}

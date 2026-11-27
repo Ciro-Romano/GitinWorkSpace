@@ -125,10 +125,14 @@ class DesktopBridge:
         except OSError, RuntimeError, sqlite3.Error:
             return {"ok": False, "message": "No se pudo consultar la diferencia."}
 
-    def get_repository_history(self, repository_id: int) -> dict:
+    def get_repository_history(
+        self, repository_id: int, scope: str = "head", limit: int = 50
+    ) -> dict:
         """Return a bounded history for an authorized repository."""
         try:
-            data = inspect_history(get_application_paths().database, repository_id)
+            data = inspect_history(
+                get_application_paths().database, repository_id, scope, limit
+            )
             return {"ok": True, "data": data}
         except CatalogError as exc:
             return {"ok": False, "message": str(exc)}

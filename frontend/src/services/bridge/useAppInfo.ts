@@ -6,7 +6,9 @@ import type { SyncAction, SyncPreview, SyncResponse, SyncState } from '../../mod
 import { useEffect, useState } from 'react'
 import type { CatalogResponse, StatusResponse } from '../../modules/repositories/CatalogPage'
 
-import type { CommitPreview, DiffData, HistoryData, ReadResponse } from '../../modules/repositories/RepositoryReadPage'
+import type { CommitPreview, DiffData, ReadResponse } from '../../modules/repositories/RepositoryReadPage'
+
+import type { HistoryData, HistoryScope, HistoryLimit } from '../../modules/repositories/HistoryPage'
 
 interface AppInfo {
   name: string
@@ -46,7 +48,7 @@ declare global {
         add_repository?: () => Promise<CatalogResponse>
         set_repository_trust?: (id: number, decision: string) => Promise<CatalogResponse>
         get_repository_diff?: (id: number, path: string, area: DiffData['area']) => Promise<ReadResponse<DiffData>>
-        get_repository_history?: (id: number) => Promise<ReadResponse<HistoryData>>
+        get_repository_history?: (id: number, scope?: HistoryScope, limit?: HistoryLimit) => Promise<ReadResponse<HistoryData>>
         get_commit_preview?: (id: number) => Promise<ReadResponse<CommitPreview>>
         change_repository_index?: (id: number, path: string, action: 'stage' | 'unstage') => Promise<StatusResponse>
         commit_repository?: (id: number, message: string, token: string) => Promise<StatusResponse>

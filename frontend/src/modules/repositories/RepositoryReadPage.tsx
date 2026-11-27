@@ -7,11 +7,6 @@ import './changes.css'
 import type { Catalog, Repository, RepositoryStatus } from './CatalogPage'
 
 export interface DiffData { path: string; area: 'staged' | 'unstaged'; text: string }
-export interface HistoryData {
-  branch: string
-  commits: { hash: string; author: string; date: string; subject: string }[]
-  has_more: boolean
-}
 export interface CommitPreview { token: string; paths: string[]; branch: string; author_name: string; author_email: string }
 export interface ReadResponse<T> { ok: boolean; data?: T; message?: string }
 
@@ -20,17 +15,15 @@ const conflicts = ['DD', 'AU', 'UD', 'UA', 'DU', 'AA', 'UU']
 
 export function RepositoryReadPage({ repository, view, onCatalog }: {
   repository: Repository
-  view: 'Cambios' | 'Historial'
+  view: 'Cambios'
   onCatalog: (catalog: Catalog) => void
 }) {
   const [identityOpen, setIdentityOpen] = useState(false)
   const [status, setStatus] = useState<RepositoryStatus | null>(null)
-  const [history, setHistory] = useState<HistoryData | null>(null)
   const [diff, setDiff] = useState<DiffData | null>(null)
   const [busy, setBusy] = useState(false)
   const [stale, setStale] = useState(false)
   const [error, setError] = useState('')
-  const [selectedHash, setSelectedHash] = useState('')
   const [message, setMessage] = useState('')
   const [preview, setPreview] = useState<CommitPreview | null>(null)
   const [notice, setNotice] = useState('')
@@ -41,7 +34,6 @@ export function RepositoryReadPage({ repository, view, onCatalog }: {
   const inFlight = useRef(false)
   const api = window.pywebview?.api
   const trusted = repository.trust_status === 'trusted'
-  const commit = history?.commits.find(c => c.hash === selectedHash)
   const diffLines = diff ? parseDiffLines(diff.text) : []
   const fullMessage = [message.trim(), description.trim()].filter(Boolean).join('\n\n')
 
@@ -66,15 +58,9 @@ export function RepositoryReadPage({ repository, view, onCatalog }: {
   function refresh() {
     void run(async () => {
       setPreview(null); setChecked({})
-      if (view === 'Cambios') {
-        const result = await api?.get_repository_status?.(repository.id)
-        if (!result?.ok || !result.data) throw new Error(result?.message ?? 'Consulta no disponible.')
-        setStatus(result.data); setStale(false); setDiff(null)
-      } else {
-        const result = await api?.get_repository_history?.(repository.id)
-        if (!result?.ok || !result.data) throw new Error(result?.message ?? 'Historial no disponible.')
-        setHistory(result.data)
-      }
+      const result = await api?.get_repository_status?.(repository.id)
+      if (!result?.ok || !result.data) throw new Error(result?.message ?? 'Consulta no disponible.')
+      setStatus(result.data); setStale(false); setDiff(null)
     }, true)
   }
   function showDiff(path: string, area: Area) {
@@ -187,7 +173,7 @@ export function RepositoryReadPage({ repository, view, onCatalog }: {
     {view === 'Cambios' ? <div className="change-feedback" aria-live="polite" aria-atomic="true">
       {error ? <span role="alert" className="change-feedback-error">{error}{stale ? ' · Estado anterior: actualizá antes de continuar.' : ''}</span> : busy ? <span>Procesando…</span> : notice ? <span className="change-feedback-success"><Check size={15} />{notice}</span> : <span>{status ? 'Estado consultado' : 'Listo para consultar'}</span>}
     </div> : <>{notice && <p role="status" className="read-notice change-notice"><Check size={15} /> {notice}</p>}{error && <p role="alert" className="catalog-error read-notice">{error}</p>}</>}
-    {trusted && !status && !history && !busy && <p className="read-notice">Presioná Actualizar para consultar Git.</p>}
+    {trusted && !status && !busy && <p className="read-notice">Presioná Actualizar para consultar Git.</p>}
     {trusted && status && <>
       <div className="change-summary"><GitBranch size={15} /><strong>{status.branch}</strong><span>{files.length} archivos con cambios{stale ? ' · Sin verificar' : ''}</span><span>Consulta local · sin submódulos</span></div>
       {hasConflict && <p role="alert" className="read-notice">Conflictos detectados. Las operaciones de escritura están bloqueadas.</p>}
@@ -211,9 +197,6 @@ export function RepositoryReadPage({ repository, view, onCatalog }: {
           {identityOpen ? <div className="change-review"><IdentityEditor repository={repository} onClose={() => setIdentityOpen(false)} onSaved={() => { setIdentityOpen(false); setPreview(null); setNotice('Identidad guardada. Revisá el commit nuevamente.') }} /></div> : preview ? <div className="change-review"><h3>Confirmar commit en {preview.branch}</h3><p>Se incluirán únicamente los archivos del índice revisado.</p><p>Autor: {preview.author_name} ({preview.author_email})</p><ul>{preview.paths.map(path => <li key={path}><code>{path}</code></li>)}</ul><pre className="commit-message-preview">{fullMessage}</pre><div className="read-actions"><button type="button" className="button primary" disabled={!canCommit} onClick={confirmCommit}>Confirmar commit</button><button type="button" className="button" disabled={busy} onClick={() => setPreview(null)}>Cancelar</button></div></div> : diff ? <div className="change-diff-scroll" aria-label="Diferencia Git">{diff.text ? <table className="change-diff-table"><thead><tr><th>Ant.</th><th>Act.</th><th aria-label="Código">Código</th></tr></thead><tbody>{diffLines.slice(0, 5000).map((line, i) => <tr key={i} className={`diff-row-${line.kind}`}><td>{line.old ?? ''}</td><td>{line.next ?? ''}</td><td><code>{line.text || ' '}</code></td></tr>)}</tbody></table> : <p className="read-notice">Git no devolvió diferencias de contenido.</p>}{diffLines.length > 5000 && <p className="read-notice">Vista limitada a 5000 líneas.</p>}</div> : <div className="change-editor-empty"><FileDiff size={32} /><strong>{status.clean ? 'Directorio de trabajo limpio' : 'Seleccioná un archivo'}</strong><p>{status.clean ? 'No se detectaron cambios.' : 'Consultá sus diferencias en el panel de la derecha.'}</p></div>}
         </div>
       </div>
-    </>}
-    {trusted && history && <><p className="read-notice">Rama: <strong>{history.branch}</strong> · {history.commits.length} commits{history.has_more ? ' recientes (límite de 50)' : ''}</p>
-      {history.commits.length === 0 ? <p className="read-notice">El repositorio todavía no tiene commits.</p> : <div className="read-history"><div>{history.commits.map(c => <button type="button" key={c.hash} className={`read-commit ${selectedHash === c.hash ? 'selected' : ''}`} onClick={() => setSelectedHash(c.hash)}><code>{c.hash.slice(0, 8)}</code><strong>{c.subject || '(Sin asunto)'}</strong><small>{c.author} · {c.date}</small></button>)}</div>{commit && <div className="read-notice"><h3>Commit seleccionado</h3><p>{commit.subject}</p><p><code>{commit.hash}</code></p><p>{commit.author} · {commit.date}</p></div>}</div>}
     </>}
   </section>
 }
