@@ -13,6 +13,7 @@ from backend.application.repositories.catalog import (
     list_catalog,
     register_repository,
 )
+from backend.application.repositories.cloning import clone_repository
 from backend.application.repositories.identity import get_identity, save_identity
 from backend.application.repositories.inspection import (
     inspect_diff,
@@ -89,6 +90,42 @@ class DesktopBridge:
             return {"ok": False, "message": str(exc)}
         except OSError, RuntimeError, sqlite3.Error:
             return {"ok": False, "message": "No se pudo registrar el repositorio."}
+        finally:
+            self._catalog_dialog_lock.release()
+
+    def choose_clone_parent(self) -> dict:
+        import webview
+
+        if not self._catalog_dialog_lock.acquire(blocking=False):
+            return {"ok": False, "message": "Ya hay una operación en curso."}
+        try:
+            if not webview.windows:
+                return {"ok": False, "message": "Ventana no disponible."}
+            selected = webview.windows[0].create_file_dialog(
+                webview.FileDialog.FOLDER, allow_multiple=False
+            )
+            if not selected:
+                return {"ok": True, "cancelled": True}
+            return {"ok": True, "path": str(Path(selected[0]).resolve(strict=True))}
+        except OSError, RuntimeError, ValueError:
+            return {"ok": False, "message": "No se pudo seleccionar la carpeta."}
+        finally:
+            self._catalog_dialog_lock.release()
+
+    def clone_repository(self, url: str, parent: str, name: str) -> dict:
+        if not self._catalog_dialog_lock.acquire(blocking=False):
+            return {"ok": False, "message": "Ya hay una operación en curso."}
+        try:
+            database = get_application_paths().database
+            rid = clone_repository(database, url, parent, name)
+            return {"ok": True, "repository_id": rid, "data": list_catalog(database)}
+        except CatalogError as exc:
+            return {"ok": False, "message": str(exc)}
+        except OSError, RuntimeError, sqlite3.Error, ValueError:
+            return {
+                "ok": False,
+                "message": "Resultado no confirmado. Revisá la carpeta.",
+            }
         finally:
             self._catalog_dialog_lock.release()
 
