@@ -1,3 +1,4 @@
+import { IdentityEditor } from './IdentityEditor'
 import { useRef, useState } from 'react'
 import { Check, ChevronDown, FileCode, FileDiff, GitBranch, Minus, Plus, RefreshCw, Search } from 'lucide-react'
 import { parseDiffLines } from './diffLines'
@@ -11,7 +12,7 @@ export interface HistoryData {
   commits: { hash: string; author: string; date: string; subject: string }[]
   has_more: boolean
 }
-export interface CommitPreview { token: string; paths: string[]; branch: string }
+export interface CommitPreview { token: string; paths: string[]; branch: string; author_name: string; author_email: string }
 export interface ReadResponse<T> { ok: boolean; data?: T; message?: string }
 
 type Area = DiffData['area']
@@ -22,6 +23,7 @@ export function RepositoryReadPage({ repository, view, onCatalog }: {
   view: 'Cambios' | 'Historial'
   onCatalog: (catalog: Catalog) => void
 }) {
+  const [identityOpen, setIdentityOpen] = useState(false)
   const [status, setStatus] = useState<RepositoryStatus | null>(null)
   const [history, setHistory] = useState<HistoryData | null>(null)
   const [diff, setDiff] = useState<DiffData | null>(null)
@@ -114,6 +116,14 @@ export function RepositoryReadPage({ repository, view, onCatalog }: {
   function reviewCommit() {
     void run(async () => {
       setPreview(null)
+      const identity = await api?.get_repository_identity?.(repository.id)
+      if (!identity?.ok || !identity.data) throw new Error(identity?.message ?? 'Identidad no disponible.')
+      if (!identity.data.ready) {
+        setIdentityOpen(true)
+        setNotice('Completá la identidad Git para continuar con el commit.')
+        return
+      }
+      setIdentityOpen(false)
       const result = await api?.get_commit_preview?.(repository.id)
       if (!result?.ok || !result.data) throw new Error(result?.message ?? 'Confirmación no disponible.')
       if (!result.data.paths.length) throw new Error('No hay cambios preparados.')
@@ -134,7 +144,7 @@ export function RepositoryReadPage({ repository, view, onCatalog }: {
   const hasConflict = files.some(f => conflicts.includes(f.code))
   const staged = files.filter(f => !conflicts.includes(f.code) && ![' ', '?', '!'].includes(f.code[0]))
   const unstaged = files.filter(f => conflicts.includes(f.code) || f.code[1] !== ' ' && f.code !== '!!')
-  const writable = trusted && !busy && !stale && !hasConflict && !!status && !!api?.change_repository_index
+  const writable = trusted && !identityOpen && !busy && !stale && !hasConflict && !!status && !!api?.change_repository_index
   const canCommit = writable && staged.length > 0 && !!message.trim() && fullMessage.length <= 4000 && !!api?.get_commit_preview && !!api?.commit_repository
 
   function renderGroup(area: Area, group: RepositoryStatus['files']) {
@@ -191,13 +201,14 @@ export function RepositoryReadPage({ repository, view, onCatalog }: {
             <input aria-label="Mensaje del commit" placeholder="Mensaje del commit" value={message} maxLength={4000} disabled={busy} onChange={e => { setMessage(e.target.value); setPreview(null) }} />
             <textarea aria-label="Descripción opcional" placeholder="Descripción (opcional)" rows={2} value={description} maxLength={4000} disabled={busy} onChange={e => { setDescription(e.target.value); setPreview(null) }} />
             {fullMessage.length > 4000 && <small role="alert">Máximo: 4000 caracteres en total.</small>}
-            <button type="button" className="button primary" disabled={!canCommit} onClick={reviewCommit}>Revisar commit · {staged.length}</button>
+            <button type="button" className="button primary" disabled={!canCommit || identityOpen} onClick={reviewCommit}>Revisar commit · {staged.length}</button>
+            <button type="button" className="button" disabled={busy || identityOpen} onClick={() => { setPreview(null); setIdentityOpen(true) }}>Identidad Git</button>
             {!staged.length && <small>Prepará archivos para habilitar el commit.</small>}
           </div>
         </div>
         <div className="change-editor">
-          <div className="change-editor-header"><FileDiff size={17} /><strong title={diff?.path}>{preview ? 'Revisión del commit' : diff?.path ?? 'Diferencias'}</strong>{diff && !preview && <span>{diff.area === 'staged' ? 'Preparado' : 'Sin preparar'}{stale ? ' · Sin verificar' : ''}</span>}</div>
-          {preview ? <div className="change-review"><h3>Confirmar commit en {preview.branch}</h3><p>Se incluirán únicamente los archivos del índice revisado.</p><ul>{preview.paths.map(path => <li key={path}><code>{path}</code></li>)}</ul><pre className="commit-message-preview">{fullMessage}</pre><div className="read-actions"><button type="button" className="button primary" disabled={!canCommit} onClick={confirmCommit}>Confirmar commit</button><button type="button" className="button" disabled={busy} onClick={() => setPreview(null)}>Cancelar</button></div></div> : diff ? <div className="change-diff-scroll" aria-label="Diferencia Git">{diff.text ? <table className="change-diff-table"><thead><tr><th>Ant.</th><th>Act.</th><th aria-label="Código">Código</th></tr></thead><tbody>{diffLines.slice(0, 5000).map((line, i) => <tr key={i} className={`diff-row-${line.kind}`}><td>{line.old ?? ''}</td><td>{line.next ?? ''}</td><td><code>{line.text || ' '}</code></td></tr>)}</tbody></table> : <p className="read-notice">Git no devolvió diferencias de contenido.</p>}{diffLines.length > 5000 && <p className="read-notice">Vista limitada a 5000 líneas.</p>}</div> : <div className="change-editor-empty"><FileDiff size={32} /><strong>{status.clean ? 'Directorio de trabajo limpio' : 'Seleccioná un archivo'}</strong><p>{status.clean ? 'No se detectaron cambios.' : 'Consultá sus diferencias en el panel de la derecha.'}</p></div>}
+          <div className="change-editor-header"><FileDiff size={17} /><strong title={diff?.path}>{identityOpen ? 'Identidad Git' : preview ? 'Revisión del commit' : diff?.path ?? 'Diferencias'}</strong>{diff && !preview && <span>{diff.area === 'staged' ? 'Preparado' : 'Sin preparar'}{stale ? ' · Sin verificar' : ''}</span>}</div>
+          {identityOpen ? <div className="change-review"><IdentityEditor repository={repository} onClose={() => setIdentityOpen(false)} onSaved={() => { setIdentityOpen(false); setPreview(null); setNotice('Identidad guardada. Revisá el commit nuevamente.') }} /></div> : preview ? <div className="change-review"><h3>Confirmar commit en {preview.branch}</h3><p>Se incluirán únicamente los archivos del índice revisado.</p><p>Autor: {preview.author_name} ({preview.author_email})</p><ul>{preview.paths.map(path => <li key={path}><code>{path}</code></li>)}</ul><pre className="commit-message-preview">{fullMessage}</pre><div className="read-actions"><button type="button" className="button primary" disabled={!canCommit} onClick={confirmCommit}>Confirmar commit</button><button type="button" className="button" disabled={busy} onClick={() => setPreview(null)}>Cancelar</button></div></div> : diff ? <div className="change-diff-scroll" aria-label="Diferencia Git">{diff.text ? <table className="change-diff-table"><thead><tr><th>Ant.</th><th>Act.</th><th aria-label="Código">Código</th></tr></thead><tbody>{diffLines.slice(0, 5000).map((line, i) => <tr key={i} className={`diff-row-${line.kind}`}><td>{line.old ?? ''}</td><td>{line.next ?? ''}</td><td><code>{line.text || ' '}</code></td></tr>)}</tbody></table> : <p className="read-notice">Git no devolvió diferencias de contenido.</p>}{diffLines.length > 5000 && <p className="read-notice">Vista limitada a 5000 líneas.</p>}</div> : <div className="change-editor-empty"><FileDiff size={32} /><strong>{status.clean ? 'Directorio de trabajo limpio' : 'Seleccioná un archivo'}</strong><p>{status.clean ? 'No se detectaron cambios.' : 'Consultá sus diferencias en el panel de la derecha.'}</p></div>}
         </div>
       </div>
     </>}

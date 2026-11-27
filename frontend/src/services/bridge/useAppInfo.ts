@@ -1,3 +1,6 @@
+import type { BranchAction, BranchPreview, BranchState } from '../../modules/repositories/BranchesPage'
+import type { GitIdentity } from '../../modules/repositories/IdentityEditor'
+import type { SyncAction, SyncPreview, SyncResponse, SyncState } from '../../modules/repositories/SyncPage'
 import { useEffect, useState } from 'react'
 import type { CatalogResponse, StatusResponse } from '../../modules/repositories/CatalogPage'
 
@@ -20,6 +23,15 @@ declare global {
   interface Window {
     pywebview?: {
       api: {
+        get_repository_branches?: (id: number) => Promise<ReadResponse<BranchState>>
+        preview_branch_operation?: (id: number, action: BranchAction, name: string, newName: string) => Promise<ReadResponse<BranchPreview>>
+        execute_branch_operation?: (id: number, action: BranchAction, name: string, newName: string, token: string) => Promise<ReadResponse<BranchState>>
+        get_sync_state?: (id: number, remote: string | null) => Promise<SyncResponse<SyncState>>
+        preview_sync?: (id: number, remote: string, action: SyncAction) => Promise<SyncResponse<SyncPreview>>
+        synchronize_repository?: (id: number, remote: string, action: SyncAction, token: string) => Promise<SyncResponse<SyncState>>
+        add_origin?: (id: number, url: string) => Promise<SyncResponse<SyncState>>
+        get_repository_identity?: (id: number) => Promise<ReadResponse<GitIdentity>>
+        save_repository_identity?: (id: number, name: string, email: string) => Promise<ReadResponse<GitIdentity>>
         get_app_info: () => Promise<AppInfo>
         get_git_info?: () => Promise<GitInfo>
         get_repository_catalog?: () => Promise<CatalogResponse>

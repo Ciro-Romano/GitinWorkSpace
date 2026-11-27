@@ -5,6 +5,7 @@ from datetime import UTC, datetime
 from pathlib import Path, PurePosixPath
 
 from backend.application.repositories.catalog import CatalogError
+from backend.application.repositories.identity import _read_identity
 from backend.application.repositories.inspection import (
     _run,
     _status,
@@ -81,10 +82,26 @@ def _snapshot(root: Path, git: Path) -> dict:
     staged = _run(root, git, ["diff", "--cached", "--name-only", "-z", "--no-renames"])
     paths = [p for p in staged.decode("utf-8", "strict").split("\0") if p]
     digest = hashlib.sha256()
-    for part in (index, head_ref, head, staged):
+    identity = _read_identity(root, git)
+    if not identity["ready"]:
+        raise CatalogError("Configurá la identidad Git local del repositorio.")
+    for part in (
+        index,
+        head_ref,
+        head,
+        staged,
+        identity["name"].encode(),
+        identity["email"].encode(),
+    ):
         digest.update(len(part).to_bytes(8, "big"))
         digest.update(part)
-    return {"token": digest.hexdigest(), "paths": paths, "branch": status["branch"]}
+    return {
+        "token": digest.hexdigest(),
+        "paths": paths,
+        "branch": status["branch"],
+        "author_name": identity["name"],
+        "author_email": identity["email"],
+    }
 
 
 def preview_commit(database: Path, repository_id: int) -> dict:
@@ -184,15 +201,6 @@ def create_commit(database: Path, repository_id: int, message: str, token: str) 
         raise CatalogError("Confirmación de commit inválida.")
     with _trusted_query(database, repository_id) as (root, git):
         _write_checks(root, git)
-        for key in ("user.name", "user.email"):
-            try:
-                value = _run(root, git, ["config", "--local", "--get", key])
-            except CatalogError:
-                raise CatalogError(
-                    "Configurá user.name y user.email locales del repositorio."
-                ) from None
-            if not value.strip():
-                raise CatalogError("Configurá la identidad Git local del repositorio.")
         snapshot = _snapshot(root, git)
         if not snapshot["paths"] or snapshot["token"] != token:
             raise CatalogError(

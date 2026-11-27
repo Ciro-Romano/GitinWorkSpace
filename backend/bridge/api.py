@@ -3,16 +3,28 @@ import sqlite3
 from pathlib import Path
 from threading import Lock
 
+from backend.application.repositories.branches import (
+    execute_branch,
+    list_branches,
+    preview_branch,
+)
 from backend.application.repositories.catalog import (
     CatalogError,
     list_catalog,
     register_repository,
 )
+from backend.application.repositories.identity import get_identity, save_identity
 from backend.application.repositories.inspection import (
     inspect_diff,
     inspect_history,
     inspect_repository,
     set_trust,
+)
+from backend.application.repositories.synchronization import (
+    add_origin,
+    get_sync_state,
+    preview_sync,
+    synchronize,
 )
 from backend.application.repositories.writes import (
     change_index,
@@ -155,3 +167,117 @@ class DesktopBridge:
                 "ok": False,
                 "message": "Resultado no confirmado. Actualizá el estado.",
             }
+
+    def get_sync_state(self, repository_id: int, remote: str | None) -> dict:
+        try:
+            data = get_sync_state(
+                get_application_paths().database, repository_id, remote
+            )
+            return {"ok": True, "data": data}
+        except CatalogError as exc:
+            return {"ok": False, "message": str(exc)}
+        except OSError, RuntimeError, sqlite3.Error, UnicodeError:
+            return {"ok": False, "message": "No se pudo consultar la sincronización."}
+
+    def preview_sync(self, repository_id: int, remote: str, action: str) -> dict:
+        try:
+            data = preview_sync(
+                get_application_paths().database, repository_id, remote, action
+            )
+            return {"ok": True, "data": data}
+        except CatalogError as exc:
+            return {"ok": False, "message": str(exc)}
+        except OSError, RuntimeError, sqlite3.Error, UnicodeError:
+            return {"ok": False, "message": "No se pudo preparar la sincronización."}
+
+    def synchronize_repository(
+        self, repository_id: int, remote: str, action: str, token: str
+    ) -> dict:
+        try:
+            data = synchronize(
+                get_application_paths().database, repository_id, remote, action, token
+            )
+            return {"ok": True, "data": data}
+        except CatalogError as exc:
+            return {"ok": False, "message": str(exc)}
+        except OSError, RuntimeError, sqlite3.Error, UnicodeError:
+            return {
+                "ok": False,
+                "message": "Resultado no confirmado. Actualizá y revisá el remoto.",
+            }
+
+    def add_origin(self, repository_id: int, url: str) -> dict:
+        try:
+            data = add_origin(get_application_paths().database, repository_id, url)
+            return {"ok": True, "data": data}
+        except CatalogError as exc:
+            return {"ok": False, "message": str(exc)}
+        except OSError, RuntimeError, sqlite3.Error, UnicodeError:
+            return {
+                "ok": False,
+                "message": "No se pudo confirmar el registro de origin.",
+            }
+
+    def get_repository_identity(self, repository_id: int) -> dict:
+        try:
+            return {
+                "ok": True,
+                "data": get_identity(get_application_paths().database, repository_id),
+            }
+        except CatalogError as exc:
+            return {"ok": False, "message": str(exc)}
+        except OSError, RuntimeError, sqlite3.Error, UnicodeError:
+            return {"ok": False, "message": "No se pudo consultar la identidad Git."}
+
+    def save_repository_identity(
+        self, repository_id: int, name: str, email: str
+    ) -> dict:
+        try:
+            data = save_identity(
+                get_application_paths().database, repository_id, name, email
+            )
+            return {"ok": True, "data": data}
+        except CatalogError as exc:
+            return {"ok": False, "message": str(exc)}
+        except OSError, RuntimeError, sqlite3.Error, UnicodeError:
+            return {"ok": False, "message": "Guardado no confirmado. Recargá."}
+
+    def get_repository_branches(self, repository_id: int) -> dict:
+        try:
+            data = list_branches(get_application_paths().database, repository_id)
+            return {"ok": True, "data": data}
+        except CatalogError as exc:
+            return {"ok": False, "message": str(exc)}
+        except OSError, RuntimeError, sqlite3.Error, ValueError:
+            return {"ok": False, "message": "No se pudieron consultar las ramas."}
+
+    def preview_branch_operation(
+        self, repository_id: int, action: str, name: str, new_name: str
+    ) -> dict:
+        try:
+            data = preview_branch(
+                get_application_paths().database, repository_id, action, name, new_name
+            )
+            return {"ok": True, "data": data}
+        except CatalogError as exc:
+            return {"ok": False, "message": str(exc)}
+        except OSError, RuntimeError, sqlite3.Error, ValueError:
+            return {"ok": False, "message": "No se pudo revisar la operación."}
+
+    def execute_branch_operation(
+        self, repository_id: int, action: str, name: str, new_name: str, token: str
+    ) -> dict:
+        try:
+            data = execute_branch(
+                get_application_paths().database,
+                repository_id,
+                action,
+                name,
+                new_name,
+                token,
+            )
+            return {"ok": True, "data": data}
+        except CatalogError as exc:
+            return {"ok": False, "message": str(exc)}
+        except OSError, RuntimeError, sqlite3.Error, ValueError:
+            return {"ok": False, "message": "Resultado no confirmado. Actualizá."}

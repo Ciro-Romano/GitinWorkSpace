@@ -214,3 +214,45 @@ def test_stage_new_then_unstage(repository):
     status = change_index(db, rid, "new file.txt", "unstage")
     assert status["files"][0]["code"] == "??"
     assert (root / "new file.txt").read_text() == "new"
+
+
+def test_local_identity_configuration(repository):
+    from backend.application.repositories.identity import get_identity, save_identity
+
+    db, rid, root, git = repository
+    with pytest.raises(CatalogError):
+        get_identity(db, rid)
+    set_trust(db, rid, "trusted")
+    git("config", "--local", "--unset-all", "user.email")
+    assert not get_identity(db, rid)["ready"]
+    (root / "tracked.txt").write_text("second", encoding="utf-8")
+    change_index(db, rid, "tracked.txt", "stage")
+    with pytest.raises(CatalogError, match="identidad"):
+        preview_commit(db, rid)
+    identity = save_identity(db, rid, "Autor Prueba", "author@example.invalid")
+    assert identity["ready"]
+    assert get_identity(db, rid) == identity
+    preview = preview_commit(db, rid)
+    assert preview["author_name"] == "Autor Prueba"
+    create_commit(db, rid, "Identity test", preview["token"])
+    assert inspect_history(db, rid)["commits"][0]["author"] == "Autor Prueba"
+
+
+def test_identity_validation_and_changed_preview(repository):
+    from backend.application.repositories.identity import get_identity, save_identity
+
+    db, rid, root, _ = repository
+    with pytest.raises(CatalogError):
+        save_identity(db, rid, "Test", "test@example.invalid")
+    set_trust(db, rid, "trusted")
+    original = get_identity(db, rid)
+    for name, email in [("bad\nname", "a@b"), ("Test", "invalid")]:
+        with pytest.raises(CatalogError):
+            save_identity(db, rid, name, email)
+    assert get_identity(db, rid) == original
+    (root / "tracked.txt").write_text("second", encoding="utf-8")
+    change_index(db, rid, "tracked.txt", "stage")
+    preview = preview_commit(db, rid)
+    save_identity(db, rid, "New Author", "new@example.invalid")
+    with pytest.raises(CatalogError):
+        create_commit(db, rid, "Stale author", preview["token"])

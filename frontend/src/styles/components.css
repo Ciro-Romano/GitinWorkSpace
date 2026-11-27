@@ -73,3 +73,38 @@
 .commit-review { padding: 12px; border: 1px solid var(--border, #30363d); border-radius: 8px; }
 .commit-review ul { max-height: 180px; overflow: auto; overflow-wrap: anywhere; }
 .commit-message-preview { white-space: pre-wrap; overflow-wrap: anywhere; }
+
+/* Remote synchronization */
+.sync-panel { max-width: 1100px; margin-inline: auto; }
+.sync-body { display: grid; gap: 16px; padding: 18px; border-top: 1px solid var(--border); }
+.sync-field { display: flex; align-items: center; gap: 12px; font-size: 13px; }
+.sync-field select, .sync-origin input { background: var(--surface-raised); color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 8px; font: inherit; }
+.sync-origin { display: flex; gap: 8px; }
+.sync-origin input { flex: 1; min-width: 0; }
+.sync-url { overflow-wrap: anywhere; }
+.sync-metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.sync-metrics > div { display: grid; gap: 6px; padding: 14px; border: 1px solid var(--border); border-radius: 7px; overflow-wrap: anywhere; }
+.sync-metrics small { color: var(--muted); }
+.sync-metrics strong { font-size: 17px; }
+.sync-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.sync-review { display: grid; gap: 8px; }
+
+/* Branch management */
+.branch-page { max-width: 1200px; margin-inline: auto; padding: 18px; display: grid; gap: 12px; }
+.branch-header, .branch-active, .branch-row { display: flex; align-items: center; gap: 12px; }
+.branch-header { justify-content: space-between; }
+.branch-header h3 { display: flex; align-items: center; gap: 8px; padding: 0; border: 0; margin: 0; }
+.branch-header p, .branch-page p { color: var(--muted); margin: 4px 0; }
+.branch-active { justify-content: space-between; padding: 14px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface-raised); }
+.branch-active > div, .branch-name { display: grid; gap: 4px; min-width: 0; overflow-wrap: anywhere; }
+.branch-active small, .branch-name span, .branch-active span { color: var(--muted); font-size: 12px; }
+.branch-active strong { color: var(--accent); font-size: 18px; }
+.branch-form, .branch-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.branch-form input, .branch-search { background: var(--surface-raised); color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 9px; font: inherit; min-width: 0; }
+.branch-form input { flex: 1; }
+.branch-row { padding: 10px 0; border-bottom: 1px solid var(--border); flex-wrap: wrap; }
+.branch-row > svg { color: var(--accent); flex-shrink: 0; }
+.branch-name { flex: 1 1 170px; }
+.branch-name small { color: var(--green); }
+.branch-actions { justify-content: flex-end; }
+.branch-review { display: grid; gap: 8px; position: sticky; bottom: 0; background: var(--surface-raised); box-shadow: var(--shadow); }
