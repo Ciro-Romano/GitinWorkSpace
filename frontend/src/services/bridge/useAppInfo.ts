@@ -48,6 +48,7 @@ declare global {
         get_dashboard_summary?: (id: number) => Promise<DashboardResponse<DashboardSummary>>
         get_dashboard_activity?: () => Promise<DashboardResponse<DashboardOperation[]>>
         manage_workspace?: (action: WorkspaceAction, workspaceId: number, name: string, repositoryId: number) => Promise<CatalogResponse>
+        set_repository_favorite?: (workspaceId: number, repositoryId: number, favorite: boolean) => Promise<CatalogResponse>
         get_repository_catalog?: () => Promise<CatalogResponse>
         add_repository?: () => Promise<CatalogResponse>
         choose_clone_parent?: () => Promise<{ ok: boolean; path?: string; cancelled?: boolean; message?: string }>

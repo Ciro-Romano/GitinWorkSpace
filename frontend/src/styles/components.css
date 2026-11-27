@@ -118,3 +118,11 @@
 .clone-field select option { color: CanvasText; background: Canvas; }
 .create-check { display: flex; align-items: center; gap: 8px; margin: 12px 0; }
 .catalog-details details summary { cursor: pointer; }
+
+/* Favorite controls are separate from the repository selection button. */
+.catalog-favorite-row { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.catalog-favorite-row .catalog-row { flex: 1; min-width: 0; }
+.favorite-toggle { flex-shrink: 0; color: var(--muted); padding: 10px; }
+.favorite-toggle.marked, .project-favorite { color: var(--amber); }
+.project-favorite { flex-shrink: 0; }
+.compact .project-favorite { display: none; }

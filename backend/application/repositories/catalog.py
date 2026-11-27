@@ -59,6 +59,34 @@ def list_catalog(database: Path) -> dict:
         }
 
 
+def set_favorite(
+    database: Path, workspace_id: int, repository_id: int, favorite: bool
+) -> None:
+    """Set the favorite flag for a member of the active workspace only."""
+    if (
+        type(workspace_id) is not int
+        or type(repository_id) is not int
+        or type(favorite) is not bool
+    ):
+        raise CatalogError("Datos de favorito inválidos.")
+    with database_connection(database) as connection:
+        connection.execute("BEGIN IMMEDIATE")
+        try:
+            if active_workspace(connection)["id"] != workspace_id:
+                raise CatalogError("El espacio activo cambió. Actualizá el catálogo.")
+            cursor = connection.execute(
+                "UPDATE workspace_repositories SET is_favorite=? "
+                "WHERE workspace_id=? AND repository_id=?",
+                (int(favorite), workspace_id, repository_id),
+            )
+            if cursor.rowcount != 1:
+                raise CatalogError("El repositorio no pertenece al espacio activo.")
+            connection.commit()
+        except BaseException:
+            connection.rollback()
+            raise
+
+
 def _workspace_name(name: str) -> tuple[str, str]:
     if not isinstance(name, str):
         raise CatalogError("Nombre de espacio inválido.")

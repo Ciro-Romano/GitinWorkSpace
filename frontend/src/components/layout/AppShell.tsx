@@ -3,7 +3,7 @@ import { StashPage } from '../../modules/repositories/StashPage'
 import { TagsPage } from '../../modules/repositories/TagsPage'
 import { BranchesPage } from '../../modules/repositories/BranchesPage'
 import { useEffect, useRef, useState } from 'react'
-import { ArrowDown, ArrowUp, ChevronDown, ChevronUp, ExternalLink, FolderGit2, GitBranch, PanelLeftClose, PanelLeftOpen, Plus, RefreshCw, Search, Settings, Terminal } from 'lucide-react'
+import { ArrowDown, ArrowUp, ChevronDown, ChevronUp, ExternalLink, FolderGit2, GitBranch, PanelLeftClose, PanelLeftOpen, Plus, RefreshCw, Search, Settings, Star, Terminal } from 'lucide-react'
 import { navigation, type PageId, type Theme } from '../../app/navigation'
 import { useAppInfo } from '../../services/bridge/useAppInfo'
 import { Dashboard } from '../../modules/dashboard/Dashboard'
@@ -76,6 +76,19 @@ export function AppShell() {
     } finally { setBusy(false) }
   }
 
+  async function changeFavorite(id: number, favorite: boolean) {
+    if (busy || !catalog) return
+    setBusy(true)
+    setCatalogError('')
+    try {
+      const result = await window.pywebview?.api.set_repository_favorite?.(catalog.workspace.id, id, favorite)
+      if (!result?.ok || !result.data) throw new Error(result?.message ?? 'No se pudo actualizar el favorito.')
+      updateCatalog(result.data)
+    } catch (err) {
+      setCatalogError(err instanceof Error ? err.message : 'Error al actualizar el favorito.')
+    } finally { setBusy(false) }
+  }
+
   async function addRepository() {
     if (busy) return
     setBusy(true)
@@ -143,7 +156,7 @@ export function AppShell() {
       <aside className="sidebar">
         <div className="sidebar-heading"><span>WORKSPACE</span><button type="button" className="icon-button" aria-label={compact ? 'Expandir barra lateral' : 'Compactar barra lateral'} onClick={() => setCompact(!compact)}>{compact ? <PanelLeftOpen size={18} /> : <PanelLeftClose size={18} />}</button></div>
         <nav aria-label="Navegación principal">{navigation.map(({ id, label, icon: Icon }) => <button type="button" key={id} className={`nav-item ${page === id ? 'active' : ''}`} title={label} aria-label={label} aria-current={page === id ? 'page' : undefined} onClick={() => navigate(id)}><Icon size={20} aria-hidden="true" /><span>{label}</span></button>)}</nav>
-        <div className="projects"><h3>Mis proyectos</h3>{catalog?.repositories.length ? catalog.repositories.map(repo => <button type="button" key={repo.id} className={`nav-item project-item ${selectedId === repo.id ? 'active' : ''}`} title={repo.path} onClick={() => selectRepository(repo.id)}><FolderGit2 size={17} /><span>{repo.name}</span></button>) : <p>{catalog ? 'Sin repositorios registrados.' : 'Catálogo pendiente de conexión.'}</p>}</div>
+        <div className="projects"><h3>Mis proyectos</h3>{catalog?.repositories.length ? [...catalog.repositories].sort((a, b) => b.is_favorite - a.is_favorite).map(repo => <button type="button" key={repo.id} className={`nav-item project-item ${selectedId === repo.id ? 'active' : ''}`} title={repo.path} onClick={() => selectRepository(repo.id)}><FolderGit2 size={17} /><span>{repo.name}</span>{repo.is_favorite === 1 && <Star className="project-favorite" size={13} fill="currentColor" aria-label="Favorito" />}</button>) : <p>{catalog ? 'Sin repositorios registrados.' : 'Catálogo pendiente de conexión.'}</p>}</div>
         <button type="button" className="button add-repo" disabled={!catalogAvailable || busy} title="Registrar repositorio local" onClick={() => void addRepository()}><Plus size={18} /><span>Agregar repositorio</span></button>
       </aside>
       <div className="workspace-body">
@@ -154,7 +167,7 @@ export function AppShell() {
           {page === 'workspaces' && <WorkspacePage key={catalog?.workspace.id ?? 0} catalog={catalog} busy={busy} onAction={manageWorkspace} />}
           {page === 'dashboard' && <Dashboard catalog={catalog} connected={connection === 'connected'} onSelect={selectRepository} onRepositories={() => navigate('repositories')} />}
           {page === 'settings' && <SettingsPage theme={theme} onTheme={setTheme} compact={compact} onCompact={setCompact} git={git} repository={selected} />}
-          {(page === 'favorites' || (page === 'repositories' && (repoView === 'Resumen' || !selected))) && <CatalogPage repositories={catalog?.repositories ?? []} selectedId={selectedId} onSelect={id => { setSelectedId(id); setRepoView('Resumen') }} favorites={page === 'favorites'} onAdd={() => void addRepository()} busy={busy} available={catalogAvailable} onCatalog={updateCatalog} />}
+          {(page === 'favorites' || (page === 'repositories' && (repoView === 'Resumen' || !selected))) && <CatalogPage repositories={catalog?.repositories ?? []} selectedId={selectedId} onSelect={selectRepository} onFavorite={(id, favorite) => void changeFavorite(id, favorite)} onRepositories={() => navigate('repositories')} favoriteAvailable={connection === 'connected' && Boolean(window.pywebview?.api.set_repository_favorite)} favorites={page === 'favorites'} onAdd={() => void addRepository()} busy={busy} available={catalogAvailable} onCatalog={updateCatalog} />}
           {page === 'repositories' && selected && repoView === 'Cambios' && <RepositoryReadPage key={`${selected.id}:${selected.trust_status}:${repoView}`} repository={selected} view={repoView} onCatalog={updateCatalog} />}
           {page === 'repositories' && selected && repoView === 'Historial' && <HistoryPage key={`${selected.id}:${selected.trust_status}`} repository={selected} onCatalog={updateCatalog} />}
           {page === 'repositories' && selected && repoView === 'Ramas' && <BranchesPage key={`${selected.id}:${selected.trust_status}`} repository={selected} onPublish={() => openSync('push')} />}

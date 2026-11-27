@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { ClonePanel } from './ClonePanel'
 import { CreatePanel } from './CreatePanel'
 import { describeFileStatus } from './fileStatus'
-import { FolderGit2 } from 'lucide-react'
+import { FolderGit2, Star } from 'lucide-react'
 import { EmptyState } from '../../components/ui/EmptyState'
 
 export interface Repository {
@@ -45,11 +45,14 @@ export interface StatusResponse {
 
 const trustLabels = { pending: 'Confianza pendiente', trusted: 'Autorizado', restricted: 'Restringido' }
 
-export function CatalogPage({ repositories, selectedId, onSelect, favorites, onAdd, busy, available, onCatalog }: {
+export function CatalogPage({ repositories, selectedId, onSelect, favorites, onAdd, busy, available, onCatalog, onFavorite, onRepositories, favoriteAvailable }: {
   repositories: Repository[]
   selectedId: number | null
   onSelect: (id: number) => void
   favorites: boolean
+  onFavorite: (id: number, favorite: boolean) => void
+  onRepositories: () => void
+  favoriteAvailable: boolean
   onAdd: () => void
   busy: boolean
   available: boolean
@@ -59,14 +62,15 @@ export function CatalogPage({ repositories, selectedId, onSelect, favorites, onA
   const selected = rows.find(r => r.id === selectedId)
   return (
     <section className="panel standalone catalog-panel">
-      <h3><FolderGit2 size={18} /> {favorites ? 'Repositorios favoritos' : 'Repositorios registrados'}</h3>
-      {!rows.length ? <EmptyState icon={FolderGit2} title={favorites ? 'Sin favoritos' : 'Sin repositorios registrados'} description={favorites ? 'La gestión de favoritos se habilitará más adelante.' : 'Agregá la carpeta raíz de un repositorio Git existente.'} /> : (
-        <div className="catalog-list">{rows.map(repo => <button type="button" key={repo.id} className={`catalog-row ${repo.id === selectedId ? 'selected' : ''}`} onClick={() => onSelect(repo.id)}><FolderGit2 size={21} /><span><strong>{repo.name}</strong><small>{repo.path}</small></span><span className="muted-tag">{trustLabels[repo.trust_status]}</span></button>)}</div>
+      <h3><FolderGit2 size={18} /> {favorites ? 'Repositorios favoritos' : 'Repositorios registrados'} <span className="muted-tag">{rows.length}</span></h3>
+      {!rows.length ? <EmptyState icon={FolderGit2} title={favorites ? 'Sin favoritos' : 'Sin repositorios registrados'} description={favorites ? 'Marcá la estrella junto a un repositorio para tenerlo siempre a mano.' : 'Agregá la carpeta raíz de un repositorio Git existente.'} /> : (
+        <div className="catalog-list">{rows.map(repo => <div className="catalog-favorite-row" key={repo.id}><button type="button" className={`catalog-row ${repo.id === selectedId ? 'selected' : ''}`} onClick={() => onSelect(repo.id)}><FolderGit2 size={21} /><span><strong>{repo.name}</strong><small>{repo.path}</small></span><span className="muted-tag">{trustLabels[repo.trust_status]}</span></button><button type="button" className={`icon-button favorite-toggle ${repo.is_favorite === 1 ? 'marked' : ''}`} aria-label={`${repo.is_favorite === 1 ? 'Quitar de favoritos' : 'Agregar a favoritos'}: ${repo.name}`} title={repo.is_favorite === 1 ? 'Quitar de favoritos' : 'Agregar a favoritos'} aria-pressed={repo.is_favorite === 1} disabled={busy || !favoriteAvailable} onClick={() => onFavorite(repo.id, repo.is_favorite !== 1)}><Star size={19} fill={repo.is_favorite === 1 ? 'currentColor' : 'none'} /></button></div>)}</div>
       )}
+      {favorites && !rows.length && <div className="catalog-actions"><button type="button" className="button" onClick={onRepositories}>Ver repositorios</button></div>}
       {!favorites && <div className="catalog-actions"><button type="button" className="button primary" disabled={!available || busy} onClick={onAdd}>Agregar repositorio</button></div>}
       {!favorites && <CreatePanel available={available && !busy} onDone={(catalog, id) => { onCatalog(catalog); onSelect(id) }} />}
       {!favorites && <ClonePanel available={available && !busy} onDone={(catalog, id) => { onCatalog(catalog); onSelect(id) }} />}
-      {selected && <RepositoryDetails key={selected.id} repository={selected} onCatalog={onCatalog} />}
+      {!favorites && selected && <RepositoryDetails key={selected.id} repository={selected} onCatalog={onCatalog} />}
     </section>
   )
 }

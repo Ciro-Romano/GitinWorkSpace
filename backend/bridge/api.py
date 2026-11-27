@@ -13,6 +13,7 @@ from backend.application.repositories.catalog import (
     list_catalog,
     manage_workspace,
     register_repository,
+    set_favorite,
 )
 from backend.application.repositories.cloning import clone_repository
 from backend.application.repositories.creation import create_repository
@@ -92,6 +93,23 @@ class DesktopBridge:
             return {"ok": False, "message": str(exc)}
         except OSError, RuntimeError, sqlite3.Error:
             return {"ok": False, "message": "No se pudo actualizar el espacio."}
+        finally:
+            self._catalog_dialog_lock.release()
+
+    def set_repository_favorite(
+        self, workspace_id: int, repository_id: int, favorite: bool
+    ) -> dict:
+        """Update catalog metadata without invoking Git."""
+        if not self._catalog_dialog_lock.acquire(blocking=False):
+            return {"ok": False, "message": "Ya hay una operación en curso."}
+        try:
+            database = get_application_paths().database
+            set_favorite(database, workspace_id, repository_id, favorite)
+            return {"ok": True, "data": list_catalog(database)}
+        except CatalogError as exc:
+            return {"ok": False, "message": str(exc)}
+        except OSError, RuntimeError, sqlite3.Error:
+            return {"ok": False, "message": "No se pudo actualizar el favorito."}
         finally:
             self._catalog_dialog_lock.release()
 
