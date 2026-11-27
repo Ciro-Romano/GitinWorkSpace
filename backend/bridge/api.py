@@ -14,6 +14,7 @@ from backend.application.repositories.catalog import (
     register_repository,
 )
 from backend.application.repositories.cloning import clone_repository
+from backend.application.repositories.creation import create_repository
 from backend.application.repositories.identity import get_identity, save_identity
 from backend.application.repositories.inspection import (
     inspect_diff,
@@ -118,6 +119,34 @@ class DesktopBridge:
         try:
             database = get_application_paths().database
             rid = clone_repository(database, url, parent, name)
+            return {"ok": True, "repository_id": rid, "data": list_catalog(database)}
+        except CatalogError as exc:
+            return {"ok": False, "message": str(exc)}
+        except OSError, RuntimeError, sqlite3.Error, ValueError:
+            return {
+                "ok": False,
+                "message": "Resultado no confirmado. Revisá la carpeta.",
+            }
+        finally:
+            self._catalog_dialog_lock.release()
+
+    def create_repository(
+        self,
+        parent: str,
+        name: str,
+        readme: bool,
+        template: str,
+        author: str,
+        email: str,
+        origin: str,
+    ) -> dict:
+        if not self._catalog_dialog_lock.acquire(blocking=False):
+            return {"ok": False, "message": "Ya hay una operación en curso."}
+        try:
+            database = get_application_paths().database
+            rid = create_repository(
+                database, parent, name, readme, template, author, email, origin
+            )
             return {"ok": True, "repository_id": rid, "data": list_catalog(database)}
         except CatalogError as exc:
             return {"ok": False, "message": str(exc)}

@@ -113,3 +113,8 @@
 
 .clone-field { display: grid; gap: 6px; margin: 12px 0; max-width: 640px; }
 .clone-field input { font: inherit; color: inherit; background: transparent; border: 1px solid currentColor; border-radius: 6px; padding: 8px 10px; min-width: 0; }
+
+.clone-field select { font: inherit; color: inherit; background: var(--surface, transparent); border: 1px solid currentColor; border-radius: 6px; padding: 8px 10px; min-width: 0; }
+.clone-field select option { color: CanvasText; background: Canvas; }
+.create-check { display: flex; align-items: center; gap: 8px; margin: 12px 0; }
+.catalog-details details summary { cursor: pointer; }

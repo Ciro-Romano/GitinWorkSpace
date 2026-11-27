@@ -48,6 +48,7 @@ declare global {
         add_repository?: () => Promise<CatalogResponse>
         choose_clone_parent?: () => Promise<{ ok: boolean; path?: string; cancelled?: boolean; message?: string }>
         clone_repository?: (url: string, parent: string, name: string) => Promise<CatalogResponse>
+        create_repository?: (parent: string, name: string, readme: boolean, template: string, author: string, email: string, origin: string) => Promise<CatalogResponse>
         set_repository_trust?: (id: number, decision: string) => Promise<CatalogResponse>
         get_repository_diff?: (id: number, path: string, area: DiffData['area']) => Promise<ReadResponse<DiffData>>
         get_repository_history?: (id: number, scope?: HistoryScope, limit?: HistoryLimit) => Promise<ReadResponse<HistoryData>>

@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { ClonePanel } from './ClonePanel'
+import { CreatePanel } from './CreatePanel'
 import { describeFileStatus } from './fileStatus'
 import { FolderGit2 } from 'lucide-react'
 import { EmptyState } from '../../components/ui/EmptyState'
@@ -58,6 +59,7 @@ export function CatalogPage({ repositories, selectedId, onSelect, favorites, onA
         <div className="catalog-list">{rows.map(repo => <button type="button" key={repo.id} className={`catalog-row ${repo.id === selectedId ? 'selected' : ''}`} onClick={() => onSelect(repo.id)}><FolderGit2 size={21} /><span><strong>{repo.name}</strong><small>{repo.path}</small></span><span className="muted-tag">{trustLabels[repo.trust_status]}</span></button>)}</div>
       )}
       {!favorites && <div className="catalog-actions"><button type="button" className="button primary" disabled={!available || busy} onClick={onAdd}>Agregar repositorio</button></div>}
+      {!favorites && <CreatePanel available={available && !busy} onDone={(catalog, id) => { onCatalog(catalog); onSelect(id) }} />}
       {!favorites && <ClonePanel available={available && !busy} onDone={(catalog, id) => { onCatalog(catalog); onSelect(id) }} />}
       {selected && <RepositoryDetails key={selected.id} repository={selected} onCatalog={onCatalog} />}
     </section>
