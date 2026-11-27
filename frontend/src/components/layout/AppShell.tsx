@@ -1,11 +1,12 @@
+import { RepositoryTaskGate } from '../../modules/notifications/RepositoryTaskGate'
 import { NotificationCenter } from '../../modules/notifications/NotificationCenter'
-import { notifyResult } from '../../modules/notifications/notificationStore'
+import { notifyResult, notificationStore } from '../../modules/notifications/notificationStore'
 import { WorkspacePage } from '../../modules/workspaces/WorkspacePage'
 import { StashPage } from '../../modules/repositories/StashPage'
 import { TagsPage } from '../../modules/repositories/TagsPage'
 import { BranchesPage } from '../../modules/repositories/BranchesPage'
-import { useEffect, useRef, useState } from 'react'
-import { ArrowDown, ArrowUp, ChevronDown, ChevronUp, ExternalLink, FolderGit2, GitBranch, PanelLeftClose, PanelLeftOpen, Plus, RefreshCw, Search, Settings, Star, Terminal } from 'lucide-react'
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { ArrowDown, ArrowUp, ChevronDown, ChevronUp, ExternalLink, FolderGit2, GitBranch, LoaderCircle, PanelLeftClose, PanelLeftOpen, Plus, RefreshCw, Search, Settings, Star, Terminal } from 'lucide-react'
 import { navigation, type PageId, type Theme } from '../../app/navigation'
 import { useAppInfo } from '../../services/bridge/useAppInfo'
 import { Dashboard } from '../../modules/dashboard/Dashboard'
@@ -34,6 +35,8 @@ export function AppShell() {
   const [selectedId, setSelectedId] = useState<number | null>(null)
   const [catalogError, setCatalogError] = useState('')
   const [busy, setBusy] = useState(false)
+  const notifications = useSyncExternalStore(notificationStore.subscribe, notificationStore.getSnapshot)
+  const runningRepositories = new Set(notifications.filter(item => item.status === 'running' && item.repositoryId !== undefined).map(item => item.repositoryId))
   const selected = catalog?.repositories.find(r => r.id === selectedId)
   const searchRef = useRef<HTMLInputElement>(null)
   const { info, connection, git } = useAppInfo()
@@ -113,7 +116,7 @@ export function AppShell() {
       setBusy(false)
     }
   }
-  function selectRepository(id: number) { setSelectedId(id); setRepoView('Resumen'); navigate('repositories') }
+  function selectRepository(id: number) { setSelectedId(id); setRepoView('Resumen'); setSyncIntent(null); navigate('repositories') }
   const catalogAvailable = connection === 'connected' && Boolean(window.pywebview?.api.add_repository)
   const gitLabel = git?.status === 'available' ? `Git ${git.version}`
     : git?.status === 'not_found' ? 'Git no encontrado'
@@ -160,14 +163,15 @@ export function AppShell() {
       <aside className="sidebar">
         <div className="sidebar-heading"><span>WORKSPACE</span><button type="button" className="icon-button" aria-label={compact ? 'Expandir barra lateral' : 'Compactar barra lateral'} onClick={() => setCompact(!compact)}>{compact ? <PanelLeftOpen size={18} /> : <PanelLeftClose size={18} />}</button></div>
         <nav aria-label="Navegación principal">{navigation.map(({ id, label, icon: Icon }) => <button type="button" key={id} className={`nav-item ${page === id ? 'active' : ''}`} title={label} aria-label={label} aria-current={page === id ? 'page' : undefined} onClick={() => navigate(id)}><Icon size={20} aria-hidden="true" /><span>{label}</span></button>)}</nav>
-        <div className="projects"><h3>Mis proyectos</h3>{catalog?.repositories.length ? [...catalog.repositories].sort((a, b) => b.is_favorite - a.is_favorite).map(repo => <button type="button" key={repo.id} className={`nav-item project-item ${selectedId === repo.id ? 'active' : ''}`} title={repo.path} onClick={() => selectRepository(repo.id)}><FolderGit2 size={17} /><span>{repo.name}</span>{repo.is_favorite === 1 && <Star className="project-favorite" size={13} fill="currentColor" aria-label="Favorito" />}</button>) : <p>{catalog ? 'Sin repositorios registrados.' : 'Catálogo pendiente de conexión.'}</p>}</div>
+        <div className="projects"><h3>Mis proyectos</h3>{catalog?.repositories.length ? [...catalog.repositories].sort((a, b) => b.is_favorite - a.is_favorite).map(repo => <button type="button" key={repo.id} className={`nav-item project-item ${selectedId === repo.id ? 'active' : ''}`} title={repo.path} onClick={() => selectRepository(repo.id)}><FolderGit2 size={17} /><span>{repo.name}</span>{runningRepositories.has(repo.id) && <LoaderCircle size={14} className="task-spinner" aria-label="Tarea en curso" />}{repo.is_favorite === 1 && <Star className="project-favorite" size={13} fill="currentColor" aria-label="Favorito" />}</button>) : <p>{catalog ? 'Sin repositorios registrados.' : 'Catálogo pendiente de conexión.'}</p>}</div>
         <button type="button" className="button add-repo" disabled={!catalogAvailable || busy} title="Registrar repositorio local" onClick={() => void addRepository()}><Plus size={18} /><span>Agregar repositorio</span></button>
       </aside>
       <div className="workspace-body">
-        <header className="context-header"><div><span className="eyebrow">GITINWORKSPACE</span><h1><current.icon size={25} aria-hidden="true" />{current.label}</h1></div><div className="toolbar" aria-label="Acciones Git"><button className="button" disabled={selected?.trust_status !== 'trusted'} onClick={() => openSync('fetch')}><RefreshCw size={16} />Fetch</button><button className="button" disabled={selected?.trust_status !== 'trusted'} onClick={() => openSync('pull')}><ArrowDown size={16} />Pull</button><button className="button" disabled={selected?.trust_status !== 'trusted'} onClick={() => openSync('push')}><ArrowUp size={16} />Push</button><button className="button primary" disabled><ExternalLink size={16} />Abrir editor</button></div></header>
+        <header className="context-header"><div><span className="eyebrow">GITINWORKSPACE</span><h1><current.icon size={25} aria-hidden="true" />{current.label}</h1></div><div className="toolbar" aria-label="Acciones Git"><button className="button" disabled={selected?.trust_status !== 'trusted' || runningRepositories.has(selected?.id)} onClick={() => openSync('fetch')}><RefreshCw size={16} />Fetch</button><button className="button" disabled={selected?.trust_status !== 'trusted' || runningRepositories.has(selected?.id)} onClick={() => openSync('pull')}><ArrowDown size={16} />Pull</button><button className="button" disabled={selected?.trust_status !== 'trusted' || runningRepositories.has(selected?.id)} onClick={() => openSync('push')}><ArrowUp size={16} />Push</button><button className="button primary" disabled><ExternalLink size={16} />Abrir editor</button></div></header>
         {page === 'repositories' && <div className="repo-tabs" aria-label="Vistas del repositorio">{repoTabs.map(tab => <button type="button" key={tab} className={repoView === tab ? 'active' : ''} aria-pressed={repoView === tab} disabled={tab !== 'Resumen' && (!selected || !['Cambios', 'Historial', 'Remotos', 'Ramas', 'Tags', 'Stash'].includes(tab))} onClick={() => { if (tab === 'Resumen' || tab === 'Cambios' || tab === 'Historial' || tab === 'Remotos' || tab === 'Ramas' || tab === 'Tags' || tab === 'Stash') { setSyncIntent(null); setRepoView(tab) } }}>{tab === 'Cambios' ? 'Commit' : tab}</button>)}</div>}
         <main className={`content ${page === 'repositories' && selected && repoView === 'Cambios' ? 'changes-content' : ''}`} id="main-content">
           {catalogError && <p className="catalog-error" role="alert">{catalogError}</p>}
+          <RepositoryTaskGate key={`${page}:${selectedId ?? 0}:${page === 'repositories' ? repoView : ''}`} repositoryId={page === 'repositories' || page === 'settings' ? selectedId : null}>
           {page === 'workspaces' && <WorkspacePage key={catalog?.workspace.id ?? 0} catalog={catalog} busy={busy} onAction={manageWorkspace} />}
           {page === 'dashboard' && <Dashboard catalog={catalog} connected={connection === 'connected'} onSelect={selectRepository} onRepositories={() => navigate('repositories')} />}
           {page === 'settings' && <SettingsPage theme={theme} onTheme={setTheme} compact={compact} onCompact={setCompact} git={git} repository={selected} />}
@@ -179,10 +183,11 @@ export function AppShell() {
           {page === 'repositories' && selected && repoView === 'Tags' && <TagsPage key={`${selected.id}:${selected.trust_status}`} repository={selected} />}
           {page === 'repositories' && selected && repoView === 'Remotos' && <SyncPage key={`${selected.id}:${selected.trust_status}`} repository={selected} intent={syncIntent} />}
           {page === 'operations' && <OperationsPage connected={connection === 'connected'} />}
+          </RepositoryTaskGate>
         </main>
         <section className="operations-panel"><button type="button" className="operations-toggle" aria-expanded={operationsOpen} aria-controls="operations-content" onClick={() => setOperationsOpen(!operationsOpen)}><Terminal size={18} />Registro de operaciones<span className="operations-hint">{operationsOpen ? 'Contraer' : 'Expandir'}</span>{operationsOpen ? <ChevronDown size={18} /> : <ChevronUp size={18} />}</button>{operationsOpen && <div id="operations-content" className="operations-content"><RecentOperations connected={connection === 'connected'} onOpen={() => navigate('operations')} /></div>}</section>
       </div>
-      <footer className="statusbar"><span role="status"><i className={`status-dot ${connection === 'connected' ? 'online' : ''}`} />{connectionLabels[connection]}</span><span><GitBranch size={14} /> {gitLabel}</span><span>Repositorio: {selected?.name ?? 'sin seleccionar'}</span><span className="status-version">{info?.platform ? `${info.platform} · ` : ''}GitinWorkSpace {info?.version ?? '—'}</span></footer>
+      <footer className="statusbar"><span role="status"><i className={`status-dot ${connection === 'connected' ? 'online' : ''}`} />{connectionLabels[connection]}</span><span><GitBranch size={14} /> {gitLabel}</span><span>Repositorio: {selected?.name ?? 'sin seleccionar'}</span>{runningRepositories.size > 0 && <span role="status"><LoaderCircle size={14} className="task-spinner" /> {runningRepositories.size} de 3 tareas Git en curso</span>}<span className="status-version">{info?.platform ? `${info.platform} · ` : ''}GitinWorkSpace {info?.version ?? '—'}</span></footer>
     </div>
   )
 }

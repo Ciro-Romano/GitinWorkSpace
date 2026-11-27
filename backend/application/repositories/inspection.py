@@ -7,13 +7,12 @@ from contextlib import contextmanager
 from datetime import UTC, datetime
 from pathlib import Path
 from tempfile import TemporaryFile
-from threading import Lock
 
 from backend.application.repositories.catalog import CatalogError
+from backend.application.repositories.concurrency import repository_gate
 from backend.infrastructure.git.installation import find_git
 from backend.infrastructure.persistence.sqlite.database import database_connection
 
-_LOCK = Lock()
 _MAX_OUTPUT = 2_000_000
 _CORE_KEYS = {
     "core.repositoryformatversion",
@@ -71,15 +70,17 @@ def set_trust(database: Path, repository_id: int, decision: str) -> None:
     """Persist an explicit trust decision; do not execute Git."""
     if decision not in ("trusted", "restricted"):
         raise CatalogError("Decisión de confianza inválida.")
-    with _LOCK, database_connection(database) as connection:
-        row = _row(connection, repository_id)
-        identity = _identity(Path(row["path"])) if decision == "trusted" else None
-        now = datetime.now(UTC).isoformat()
-        connection.execute(
-            "UPDATE repositories SET trust_status = ?, trust_identity = ?, "
-            "trust_decided_at = ?, updated_at = ? WHERE id = ?",
-            (decision, identity, now, now, repository_id),
-        )
+    with database_connection(database) as connection:
+        root = Path(_row(connection, repository_id)["path"])
+        with repository_gate.reserve(root):
+            row = _row(connection, repository_id)
+            identity = _identity(Path(row["path"])) if decision == "trusted" else None
+            now = datetime.now(UTC).isoformat()
+            connection.execute(
+                "UPDATE repositories SET trust_status = ?, trust_identity = ?, "
+                "trust_decided_at = ?, updated_at = ? WHERE id = ?",
+                (decision, identity, now, now, repository_id),
+            )
 
 
 def _invalidate(connection, repository_id: int) -> None:
@@ -222,36 +223,38 @@ def parse_status(raw: bytes) -> dict:
 
 @contextmanager
 def _trusted_query(database: Path, repository_id: int):
-    """Serialize reads and recheck the authorized identity after each query."""
-    with _LOCK, database_connection(database) as connection:
-        row = _row(connection, repository_id)
-        if row["trust_status"] != "trusted":
-            raise CatalogError("Autorizá el repositorio antes de consultar Git.")
-        root = Path(row["path"])
-        try:
-            identity = _identity(root)
-        except CatalogError:
-            _invalidate(connection, repository_id)
-            raise
-        if identity != row["trust_identity"]:
-            _invalidate(connection, repository_id)
-            raise CatalogError(
-                "Cambió la identidad del repositorio. Autorizalo nuevamente."
-            )
-        executable = find_git()
-        if executable is None:
-            raise CatalogError("No se encontró Git.")
-        _check_config(root, executable)
-        try:
-            yield root, executable
-        finally:
+    """Exclude concurrent access to this worktree and recheck its identity."""
+    with database_connection(database) as connection:
+        root = Path(_row(connection, repository_id)["path"])
+        with repository_gate.reserve(root):
+            row = _row(connection, repository_id)
+            if row["trust_status"] != "trusted":
+                raise CatalogError("Autorizá el repositorio antes de consultar Git.")
+            root = Path(row["path"])
             try:
-                unchanged = _identity(root) == identity
+                identity = _identity(root)
             except CatalogError:
-                unchanged = False
-            if not unchanged:
                 _invalidate(connection, repository_id)
-                raise CatalogError("Cambió la identidad durante la consulta.")
+                raise
+            if identity != row["trust_identity"]:
+                _invalidate(connection, repository_id)
+                raise CatalogError(
+                    "Cambió la identidad del repositorio. Autorizalo nuevamente."
+                )
+            executable = find_git()
+            if executable is None:
+                raise CatalogError("No se encontró Git.")
+            _check_config(root, executable)
+            try:
+                yield root, executable
+            finally:
+                try:
+                    unchanged = _identity(root) == identity
+                except CatalogError:
+                    unchanged = False
+                if not unchanged:
+                    _invalidate(connection, repository_id)
+                    raise CatalogError("Cambió la identidad durante la consulta.")
 
 
 def _status(root: Path, executable: Path) -> dict:

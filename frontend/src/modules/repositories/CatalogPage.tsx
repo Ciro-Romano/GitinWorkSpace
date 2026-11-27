@@ -1,4 +1,4 @@
-import { notifyResult } from '../notifications/notificationStore'
+import { notifyRepositoryResult } from '../notifications/notificationStore'
 import { useState } from 'react'
 import { ClonePanel } from './ClonePanel'
 import { CreatePanel } from './CreatePanel'
@@ -93,7 +93,7 @@ function RepositoryDetails({ repository, onCatalog }: {
     setStatus(null)
     setConfirming(false)
     try {
-      const response = await notifyResult('Actualizar autorización', repository.name, () => api?.set_repository_trust?.(repository.id, decision))
+      const response = await notifyRepositoryResult(repository.id, 'Actualizar autorización', repository.name, () => api?.set_repository_trust?.(repository.id, decision))
       if (!response?.ok || !response.data) throw new Error(response?.message ?? 'No se pudo actualizar la confianza.')
       onCatalog(response.data)
     } catch (err) {

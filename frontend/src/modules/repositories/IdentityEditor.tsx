@@ -1,4 +1,4 @@
-import { notifyResult } from '../notifications/notificationStore'
+import { notifyRepositoryResult } from '../notifications/notificationStore'
 import { useEffect, useRef, useState } from 'react'
 import type { Repository } from './CatalogPage'
 
@@ -40,7 +40,7 @@ export function IdentityEditor({ repository, onSaved, onClose }: {
     if (saving.current || !loaded || !trusted) return
     saving.current = true; setLoading(true); setError(''); setNotice('')
     try {
-      const result = await notifyResult('Guardar identidad Git', repository.name, () => api?.save_repository_identity?.(repository.id, name.trim(), email.trim()))
+      const result = await notifyRepositoryResult(repository.id, 'Guardar identidad Git', repository.name, () => api?.save_repository_identity?.(repository.id, name.trim(), email.trim()))
       if (!result?.ok || !result.data) throw new Error(result?.message ?? 'No se pudo confirmar el guardado.')
       setName(result.data.name); setEmail(result.data.email); setNotice('Identidad guardada en este repositorio.')
       onSaved?.(result.data)

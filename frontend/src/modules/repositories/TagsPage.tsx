@@ -1,4 +1,4 @@
-import { notifyResult } from '../notifications/notificationStore'
+import { notifyRepositoryResult } from '../notifications/notificationStore'
 import { useEffect, useRef, useState } from 'react'
 import { ArrowDown, ArrowUp, Plus, RefreshCw, Tag } from 'lucide-react'
 import type { Repository } from './CatalogPage'
@@ -72,7 +72,7 @@ export function TagsPage({ repository }: { repository: Repository }) {
     const approved = preview
     void run(async () => {
       setPreview(null)
-      const result = await notifyResult(labels[approved.action], repository.name, () => api?.execute_tag_operation?.(repository.id, approved.action, approved.name, approved.remote?.name ?? '', approved.commit, approved.token))
+      const result = await notifyRepositoryResult(repository.id, labels[approved.action], repository.name, () => api?.execute_tag_operation?.(repository.id, approved.action, approved.name, approved.remote?.name ?? '', approved.commit, approved.token))
       if (!result?.ok || !result.data) throw new Error(result?.message ?? 'Resultado no confirmado. Actualizá las etiquetas.')
       setState(result.data); setStale(false)
       if (approved.action === 'create') { setName(''); setCommit('') }

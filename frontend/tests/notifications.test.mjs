@@ -75,3 +75,28 @@ test('grouped actions have one notification and retain original exceptions', asy
   await assert.rejects(notifyResult('Push', 'Repo', async () => { throw error }), value => value === error)
   assert.equal(notificationStore.getSnapshot()[0].status, 'failed')
 })
+
+test('repository tasks lock by ID, not name, and respect the concurrency limit', async () => {
+  const { notifyRepositoryTask } = await import('../src/modules/notifications/notificationStore.ts')
+  const release = []
+  const start = id => notifyRepositoryTask(id, 'Fetch', 'same name', () => new Promise(resolve => release.push(resolve)))
+  const first = start(1)
+  const second = start(2)
+  const third = start(3)
+  try {
+    await assert.rejects(start(1), /este repositorio/)
+    await assert.rejects(start(4), /tres tareas/)
+    assert.equal(notificationStore.getSnapshot().filter(item => item.status === 'running' && item.repositoryId !== undefined).length, 3)
+  } finally {
+    release.forEach(resolve => resolve('done'))
+    await Promise.all([first, second, third])
+  }
+  assert.equal(await notifyRepositoryTask(1, 'Commit', 'same name', async () => 'done'), 'done')
+})
+test('repository reservation is released on bridge failure', async () => {
+  const { notifyRepositoryResult } = await import('../src/modules/notifications/notificationStore.ts')
+  await assert.rejects(notifyRepositoryResult(5, 'Push', 'Repo', async () => { throw new Error('failed') }), /failed/)
+  assert.equal(notificationStore.getSnapshot()[0].status, 'failed')
+  const response = await notifyRepositoryResult(5, 'Fetch', 'Repo', async () => ({ ok: true, data: {} }))
+  assert.equal(response.ok, true)
+})

@@ -1,4 +1,4 @@
-import { notifyResult } from '../notifications/notificationStore'
+import { notifyRepositoryResult } from '../notifications/notificationStore'
 import { useEffect, useRef, useState } from 'react'
 import { Archive, RefreshCw, Save, Undo2 } from 'lucide-react'
 import type { Repository } from './CatalogPage'
@@ -62,7 +62,7 @@ export function StashPage({ repository }: { repository: Repository }) {
     const approved = preview
     void run(async () => {
       setPreview(null)
-      const result = await notifyResult(labels[approved.action], repository.name, () => api?.execute_stash_operation?.(repository.id, approved.action, approved.selector, approved.message, approved.token))
+      const result = await notifyRepositoryResult(repository.id, labels[approved.action], repository.name, () => api?.execute_stash_operation?.(repository.id, approved.action, approved.selector, approved.message, approved.token))
       if (!result?.ok || !result.data) throw new Error(result?.message ?? 'Resultado no confirmado. Actualizá.')
       setState(result.data); setStale(false)
       if (approved.action === 'save') setMessage('')

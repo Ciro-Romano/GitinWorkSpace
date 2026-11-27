@@ -22,3 +22,7 @@
 .notification-toasts .notification-item { pointer-events: auto; background: var(--surface); border: 1px solid var(--border); box-shadow: var(--shadow); border-radius: var(--radius); }
 @keyframes notification-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .notification-running .notification-icon { animation: none; } }
+
+.task-spinner { flex-shrink: 0; animation: task-spin 1.2s linear infinite; }
+@keyframes task-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .task-spinner { animation: none; } }
