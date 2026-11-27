@@ -1,3 +1,4 @@
+import { notifyResult } from '../notifications/notificationStore'
 import { useEffect, useRef, useState } from 'react'
 import { GitBranch, GitMerge, Plus, RefreshCw } from 'lucide-react'
 import type { Repository } from './CatalogPage'
@@ -66,7 +67,7 @@ export function BranchesPage({ repository, onPublish }: { repository: Repository
     const approved = preview
     void run(async () => {
       setPreview(null)
-      const result = await api?.execute_branch_operation?.(repository.id, approved.action, approved.name, approved.new_name, approved.token)
+      const result = await notifyResult(labels[approved.action], repository.name, () => api?.execute_branch_operation?.(repository.id, approved.action, approved.name, approved.new_name, approved.token))
       if (!result?.ok || !result.data) throw new Error(result?.message ?? 'Resultado no confirmado. Actualizá las ramas.')
       setState(result.data); setStale(false); setRename(null); setNewName(''); setName('')
       setNotice('Operación completada. Rama activa: ' + result.data.current)

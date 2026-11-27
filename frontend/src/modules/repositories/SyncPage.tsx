@@ -1,3 +1,4 @@
+import { notifyResult } from '../notifications/notificationStore'
 import { useEffect, useRef, useState } from 'react'
 import { ArrowDown, ArrowUp, RefreshCw } from 'lucide-react'
 import type { Repository } from './CatalogPage'
@@ -76,7 +77,7 @@ export function SyncPage({ repository, intent }: { repository: Repository; inten
     const approved = preview
     void run(async () => {
       setPreview(null)
-      const result = await api?.synchronize_repository?.(repository.id, approved.remote.name, approved.action, approved.token)
+      const result = await notifyResult(labels[approved.action], repository.name, () => api?.synchronize_repository?.(repository.id, approved.remote.name, approved.action, approved.token))
       if (!result?.ok || !result.data) throw new Error(result?.message ?? 'Resultado no confirmado.')
       setState(result.data); setStale(false); setNotice(`${labels[approved.action]} completado correctamente.`)
     })
@@ -84,7 +85,7 @@ export function SyncPage({ repository, intent }: { repository: Repository; inten
   function configureOrigin() {
     if (!url.trim() || !window.confirm(`Agregar origin a ${repository.name}: ${url.trim()}?`)) return
     void run(async () => {
-      const result = await api?.add_origin?.(repository.id, url.trim())
+      const result = await notifyResult('Configurar remoto', repository.name, () => api?.add_origin?.(repository.id, url.trim()))
       if (!result?.ok || !result.data) throw new Error(result?.message ?? 'No se pudo agregar origin.')
       setState(result.data); setUrl(''); setStale(false); setNotice('Remoto origin agregado.')
     })

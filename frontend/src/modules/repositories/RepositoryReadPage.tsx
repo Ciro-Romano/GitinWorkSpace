@@ -1,3 +1,4 @@
+import { notifyResult, notifyTask } from '../notifications/notificationStore'
 import { IdentityEditor } from './IdentityEditor'
 import { useRef, useState } from 'react'
 import { Check, ChevronDown, FileCode, FileDiff, GitBranch, Minus, Plus, RefreshCw, Search } from 'lucide-react'
@@ -73,7 +74,7 @@ export function RepositoryReadPage({ repository, view, onCatalog }: {
   }
 
   function updateIndex(paths: string[], action: 'stage' | 'unstage') {
-    void run(async () => {
+    void run(() => notifyTask(action === 'stage' ? 'Preparar archivos' : 'Retirar archivos del índice', repository.name, async () => {
       setPreview(null)
       let nextStatus: RepositoryStatus | null = null
       let completed = 0
@@ -97,7 +98,7 @@ export function RepositoryReadPage({ repository, view, onCatalog }: {
         }
       }
       setNotice(`${completed} ${action === 'stage' ? 'archivo(s) preparado(s)' : 'archivo(s) retirado(s) del índice'}.`)
-    }, true)
+    }), true)
   }
   function reviewCommit() {
     void run(async () => {
@@ -121,7 +122,7 @@ export function RepositoryReadPage({ repository, view, onCatalog }: {
     const token = preview.token
     void run(async () => {
       setPreview(null)
-      const result = await api?.commit_repository?.(repository.id, fullMessage, token)
+      const result = await notifyResult('Commit', repository.name, () => api?.commit_repository?.(repository.id, fullMessage, token))
       if (!result?.ok || !result.data) throw new Error(result?.message ?? 'Resultado no confirmado. Actualizá.')
       setStatus(result.data); setStale(false); setDiff(null); setMessage(''); setDescription(''); setChecked({}); setNotice('Commit local creado. Consultá Historial.')
     }, true)

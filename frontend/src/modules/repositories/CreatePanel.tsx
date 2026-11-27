@@ -1,3 +1,4 @@
+import { notifyResult } from '../notifications/notificationStore'
 import { useState } from 'react'
 import type { Catalog } from './CatalogPage'
 
@@ -41,7 +42,7 @@ export function CreatePanel({ available, onDone }: {
     setBusy(true)
     setError('')
     try {
-      const response = await api?.create_repository?.(parent, name.trim(), readme, template, author.trim(), email.trim(), origin.trim())
+      const response = await notifyResult('Crear repositorio', name.trim(), () => api?.create_repository?.(parent, name.trim(), readme, template, author.trim(), email.trim(), origin.trim()), result => result.ok && result.data != null && result.repository_id != null)
       if (!response?.ok || !response.data || response.repository_id == null) throw new Error(response?.message ?? 'No se pudo confirmar la creación.')
       onDone(response.data, response.repository_id)
       setOpen(false)

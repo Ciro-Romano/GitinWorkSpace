@@ -1,3 +1,5 @@
+import { NotificationCenter } from '../../modules/notifications/NotificationCenter'
+import { notifyResult } from '../../modules/notifications/notificationStore'
 import { WorkspacePage } from '../../modules/workspaces/WorkspacePage'
 import { StashPage } from '../../modules/repositories/StashPage'
 import { TagsPage } from '../../modules/repositories/TagsPage'
@@ -61,7 +63,7 @@ export function AppShell() {
     setBusy(true)
     setCatalogError('')
     try {
-      const result = await window.pywebview?.api.manage_workspace?.(action, wid, name, rid)
+      const result = await notifyResult('Actualizar espacio de trabajo', name || catalog?.workspace.name || '', () => window.pywebview?.api.manage_workspace?.(action, wid, name, rid))
       if (!result?.ok || !result.data) throw new Error(result?.message ?? 'No se pudo actualizar el espacio.')
       setCatalog(result.data)
       if (result.data.workspace.id !== catalog?.workspace.id || !result.data.repositories.some(r => r.id === selectedId)) {
@@ -78,10 +80,11 @@ export function AppShell() {
 
   async function changeFavorite(id: number, favorite: boolean) {
     if (busy || !catalog) return
+    const workspaceId = catalog.workspace.id
     setBusy(true)
     setCatalogError('')
     try {
-      const result = await window.pywebview?.api.set_repository_favorite?.(catalog.workspace.id, id, favorite)
+      const result = await notifyResult(favorite ? 'Agregar a favoritos' : 'Quitar de favoritos', catalog.repositories.find(repo => repo.id === id)?.name ?? '', () => window.pywebview?.api.set_repository_favorite?.(workspaceId, id, favorite))
       if (!result?.ok || !result.data) throw new Error(result?.message ?? 'No se pudo actualizar el favorito.')
       updateCatalog(result.data)
     } catch (err) {
@@ -94,7 +97,7 @@ export function AppShell() {
     setBusy(true)
     setCatalogError('')
     try {
-      const result = await window.pywebview?.api.add_repository?.()
+      const result = await notifyResult('Registrar repositorio', '', () => window.pywebview?.api.add_repository?.())
       if (result?.cancelled) return
       if (!result?.ok || !result.data) {
         setCatalogError(result?.message ?? 'No se pudo registrar el repositorio.')
@@ -151,6 +154,7 @@ export function AppShell() {
           </form>
           {query.trim() && <div className="search-results">{matches.length ? matches.map(item => <button type="button" key={item.id} onClick={() => navigate(item.id)}>{item.label}</button>) : <p>Sin coincidencias</p>}</div>}
         </div>
+        <NotificationCenter onOperations={() => navigate('operations')} />
         <button type="button" className="button top-settings" aria-label="Configuración" onClick={() => navigate('settings')} title="Configuración"><Settings size={18} aria-hidden="true" /></button>
       </header>
       <aside className="sidebar">

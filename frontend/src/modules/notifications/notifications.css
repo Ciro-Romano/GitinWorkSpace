@@ -1,0 +1,24 @@
+.notification-control { flex: 0 0 auto; position: relative; }
+.notification-trigger { position: relative; min-width: 36px; justify-content: center; }
+.notification-count { position: absolute; top: -7px; right: -7px; min-width: 18px; height: 18px; padding: 0 4px; display: grid; place-items: center; background: var(--accent); color: var(--background); border-radius: 12px; font-size: 10px; font-weight: 700; }
+.notification-running-dot { position: absolute; right: 3px; top: 3px; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
+.notification-center { position: fixed; z-index: 60; right: 18px; top: calc(var(--topbar-height) + 8px); width: min(410px, calc(100vw - 36px)); max-height: min(640px, calc(100vh - 105px)); display: flex; flex-direction: column; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); box-shadow: var(--shadow); overflow: hidden; }
+.notification-center > header { padding: 15px; display: flex; justify-content: space-between; gap: 10px; align-items: flex-start; }
+.notification-center h3 { font-size: 16px; }
+.notification-center p { font-size: 12px; }
+.notification-actions, .notification-center footer { display: flex; flex-wrap: wrap; gap: 8px; padding: 10px 15px; border-top: 1px solid var(--border); }
+.notification-actions .button, .notification-center footer .button { font-size: 12px; }
+.notification-list { min-height: 60px; overflow-y: auto; }
+.notification-item { display: flex; gap: 10px; padding: 12px 14px; align-items: flex-start; border-top: 1px solid var(--border); color: var(--text); }
+.notification-icon { margin-top: 2px; color: var(--muted); }
+.notification-running .notification-icon { color: var(--accent); animation: notification-spin 1.2s linear infinite; }
+.notification-succeeded .notification-icon { color: var(--green); }
+.notification-failed .notification-icon { color: var(--danger); }
+.notification-text { min-width: 0; flex: 1; display: grid; gap: 4px; overflow-wrap: anywhere; }
+.notification-text strong { font-size: 13px; }
+.notification-text span, .notification-text small { font-size: 12px; color: var(--muted); }
+.notification-empty { padding: 20px 15px; }
+.notification-toasts { position: fixed; z-index: 55; bottom: calc(var(--statusbar-height) + 12px); right: 18px; display: grid; gap: 8px; width: min(355px, calc(100vw - 36px)); pointer-events: none; }
+.notification-toasts .notification-item { pointer-events: auto; background: var(--surface); border: 1px solid var(--border); box-shadow: var(--shadow); border-radius: var(--radius); }
+@keyframes notification-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .notification-running .notification-icon { animation: none; } }

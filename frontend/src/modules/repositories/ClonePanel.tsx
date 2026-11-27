@@ -1,3 +1,4 @@
+import { notifyResult } from '../notifications/notificationStore'
 import { useState } from 'react'
 import type { Catalog } from './CatalogPage'
 
@@ -31,7 +32,7 @@ export function ClonePanel({ available, onDone }: {
     setBusy(true)
     setError('')
     try {
-      const response = await api?.clone_repository?.(url.trim(), parent, name.trim())
+      const response = await notifyResult('Clonar repositorio', name.trim(), () => api?.clone_repository?.(url.trim(), parent, name.trim()), result => result.ok && result.data != null && result.repository_id != null)
       if (!response?.ok || !response.data || response.repository_id == null) throw new Error(response?.message ?? 'No se pudo confirmar la clonación.')
       onDone(response.data, response.repository_id)
       setOpen(false)
