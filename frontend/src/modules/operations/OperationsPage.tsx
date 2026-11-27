@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Activity, RefreshCw } from 'lucide-react'
+import { createQueryScheduler } from './queryScheduler'
 import './operations.css'
 
 export interface Operation {
@@ -53,19 +54,25 @@ function useOperations(connected: boolean, status: string, query: string, before
   useEffect(() => {
     if (!connected) return
     let active = true
-    let pending = false
     async function load() {
-      if (!active || pending) return
-      pending = true
       try {
         const response = await window.pywebview?.api.get_operations?.(status, query, before, limit)
-        if (active) setResult(response?.ok && response.data ? { key, data: response.data } : { key, error: response?.message ?? 'Historial no disponible.' })
-      } catch { if (active) setResult({ key, error: 'No se pudo consultar el historial.' }) }
-      finally { pending = false }
+        if (active) {
+          const next = response?.ok && response.data ? { key, data: response.data } : { key, error: response?.message ?? 'Historial no disponible.' }
+          setResult(previous => JSON.stringify(previous) === JSON.stringify(next) ? previous : next)
+        }
+      } catch {
+        if (active) setResult(previous => previous?.key === key && previous.error === 'No se pudo consultar el historial.' ? previous : { key, error: 'No se pudo consultar el historial.' })
+      }
     }
-    void load()
-    const timer = poll ? window.setInterval(() => void load(), 5000) : undefined
-    return () => { active = false; if (timer !== undefined) window.clearInterval(timer) }
+    // Debounce search; poll only while the document is visible, after each response.
+    const scheduler = createQueryScheduler(load, () => !poll || !document.hidden, poll ? 0 : 300, poll ? 5000 : null)
+    if (poll) document.addEventListener('visibilitychange', scheduler.visibilityChanged)
+    return () => {
+      active = false
+      scheduler.dispose()
+      if (poll) document.removeEventListener('visibilitychange', scheduler.visibilityChanged)
+    }
   }, [connected, status, query, before, limit, key, poll])
   return connected && result?.key === key ? result : null
 }

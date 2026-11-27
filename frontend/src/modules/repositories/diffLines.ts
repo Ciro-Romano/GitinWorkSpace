@@ -35,3 +35,15 @@ export function parseDiffLines(text: string): DiffLine[] {
     return { text: line, kind: 'meta' }
   })
 }
+
+/** Parse only the displayed prefix, without allocating objects for hidden lines. */
+export function parseDiffPreview(text: string, limit = 5000) {
+  if (!Number.isSafeInteger(limit) || limit < 1) throw new RangeError('Invalid diff limit')
+  let end = 0
+  for (let i = 0; i < limit; i++) {
+    const newline = text.indexOf('\n', end)
+    if (newline === -1) return { lines: parseDiffLines(text), truncated: false }
+    end = newline + 1
+  }
+  return { lines: parseDiffLines(text.slice(0, end)), truncated: end < text.length }
+}

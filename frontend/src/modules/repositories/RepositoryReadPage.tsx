@@ -1,8 +1,8 @@
 import { notifyRepositoryResult, notifyRepositoryTask } from '../notifications/notificationStore'
 import { IdentityEditor } from './IdentityEditor'
-import { useRef, useState } from 'react'
+import { memo, useMemo, useRef, useState } from 'react'
 import { Check, ChevronDown, FileCode, FileDiff, GitBranch, Minus, Plus, RefreshCw, Search } from 'lucide-react'
-import { parseDiffLines } from './diffLines'
+import { parseDiffPreview } from './diffLines'
 import { fileStatus } from './fileStatus'
 import './changes.css'
 import type { Catalog, Repository, RepositoryStatus } from './CatalogPage'
@@ -10,6 +10,10 @@ import type { Catalog, Repository, RepositoryStatus } from './CatalogPage'
 export interface DiffData { path: string; area: 'staged' | 'unstaged'; text: string }
 export interface CommitPreview { token: string; paths: string[]; branch: string; author_name: string; author_email: string }
 export interface ReadResponse<T> { ok: boolean; data?: T; message?: string }
+
+const DiffTable = memo(function DiffTable({ preview }: { preview: ReturnType<typeof parseDiffPreview> }) {
+  return <><table className="change-diff-table"><thead><tr><th>Ant.</th><th>Act.</th><th aria-label="Código">Código</th></tr></thead><tbody>{preview.lines.map((line, i) => <tr key={i} className={`diff-row-${line.kind}`}><td>{line.old ?? ''}</td><td>{line.next ?? ''}</td><td><code>{line.text || ' '}</code></td></tr>)}</tbody></table>{preview.truncated && <p className="read-notice">Vista limitada a 5000 líneas.</p>}</>
+})
 
 type Area = DiffData['area']
 const conflicts = ['DD', 'AU', 'UD', 'UA', 'DU', 'AA', 'UU']
@@ -35,7 +39,8 @@ export function RepositoryReadPage({ repository, view, onCatalog }: {
   const inFlight = useRef(false)
   const api = window.pywebview?.api
   const trusted = repository.trust_status === 'trusted'
-  const diffLines = diff ? parseDiffLines(diff.text) : []
+  const diffText = diff?.text ?? ''
+  const diffPreview = useMemo(() => parseDiffPreview(diffText), [diffText])
   const fullMessage = [message.trim(), description.trim()].filter(Boolean).join('\n\n')
 
   async function run(action: () => Promise<void>, affectsStatus = false) {
@@ -195,7 +200,7 @@ export function RepositoryReadPage({ repository, view, onCatalog }: {
         </div>
         <div className="change-editor">
           <div className="change-editor-header"><FileDiff size={17} /><strong title={diff?.path}>{identityOpen ? 'Identidad Git' : preview ? 'Revisión del commit' : diff?.path ?? 'Diferencias'}</strong>{diff && !preview && <span>{diff.area === 'staged' ? 'Preparado' : 'Sin preparar'}{stale ? ' · Sin verificar' : ''}</span>}</div>
-          {identityOpen ? <div className="change-review"><IdentityEditor repository={repository} onClose={() => setIdentityOpen(false)} onSaved={() => { setIdentityOpen(false); setPreview(null); setNotice('Identidad guardada. Revisá el commit nuevamente.') }} /></div> : preview ? <div className="change-review"><h3>Confirmar commit en {preview.branch}</h3><p>Se incluirán únicamente los archivos del índice revisado.</p><p>Autor: {preview.author_name} ({preview.author_email})</p><ul>{preview.paths.map(path => <li key={path}><code>{path}</code></li>)}</ul><pre className="commit-message-preview">{fullMessage}</pre><div className="read-actions"><button type="button" className="button primary" disabled={!canCommit} onClick={confirmCommit}>Confirmar commit</button><button type="button" className="button" disabled={busy} onClick={() => setPreview(null)}>Cancelar</button></div></div> : diff ? <div className="change-diff-scroll" aria-label="Diferencia Git">{diff.text ? <table className="change-diff-table"><thead><tr><th>Ant.</th><th>Act.</th><th aria-label="Código">Código</th></tr></thead><tbody>{diffLines.slice(0, 5000).map((line, i) => <tr key={i} className={`diff-row-${line.kind}`}><td>{line.old ?? ''}</td><td>{line.next ?? ''}</td><td><code>{line.text || ' '}</code></td></tr>)}</tbody></table> : <p className="read-notice">Git no devolvió diferencias de contenido.</p>}{diffLines.length > 5000 && <p className="read-notice">Vista limitada a 5000 líneas.</p>}</div> : <div className="change-editor-empty"><FileDiff size={32} /><strong>{status.clean ? 'Directorio de trabajo limpio' : 'Seleccioná un archivo'}</strong><p>{status.clean ? 'No se detectaron cambios.' : 'Consultá sus diferencias en el panel de la derecha.'}</p></div>}
+          {identityOpen ? <div className="change-review"><IdentityEditor repository={repository} onClose={() => setIdentityOpen(false)} onSaved={() => { setIdentityOpen(false); setPreview(null); setNotice('Identidad guardada. Revisá el commit nuevamente.') }} /></div> : preview ? <div className="change-review"><h3>Confirmar commit en {preview.branch}</h3><p>Se incluirán únicamente los archivos del índice revisado.</p><p>Autor: {preview.author_name} ({preview.author_email})</p><ul>{preview.paths.map(path => <li key={path}><code>{path}</code></li>)}</ul><pre className="commit-message-preview">{fullMessage}</pre><div className="read-actions"><button type="button" className="button primary" disabled={!canCommit} onClick={confirmCommit}>Confirmar commit</button><button type="button" className="button" disabled={busy} onClick={() => setPreview(null)}>Cancelar</button></div></div> : diff ? <div className="change-diff-scroll" aria-label="Diferencia Git">{diff.text ? <DiffTable preview={diffPreview} /> : <p className="read-notice">Git no devolvió diferencias de contenido.</p>}</div> : <div className="change-editor-empty"><FileDiff size={32} /><strong>{status.clean ? 'Directorio de trabajo limpio' : 'Seleccioná un archivo'}</strong><p>{status.clean ? 'No se detectaron cambios.' : 'Consultá sus diferencias en el panel de la derecha.'}</p></div>}
         </div>
       </div>
     </>}

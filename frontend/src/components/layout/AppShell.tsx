@@ -6,7 +6,7 @@ import { WorkspacePage } from '../../modules/workspaces/WorkspacePage'
 import { StashPage } from '../../modules/repositories/StashPage'
 import { TagsPage } from '../../modules/repositories/TagsPage'
 import { BranchesPage } from '../../modules/repositories/BranchesPage'
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { ArrowDown, ArrowUp, ChevronDown, ChevronUp, ExternalLink, FolderOpen, FolderGit2, GitBranch, LoaderCircle, PanelLeftClose, PanelLeftOpen, Plus, RefreshCw, Search, Settings, Star, Terminal } from 'lucide-react'
 import { navigation, type PageId } from '../../app/navigation'
 import { useAppInfo } from '../../services/bridge/useAppInfo'
@@ -40,7 +40,8 @@ export function AppShell() {
   const [busy, setBusy] = useState(false)
   const [openingTool, setOpeningTool] = useState(false)
   const notifications = useSyncExternalStore(notificationStore.subscribe, notificationStore.getSnapshot)
-  const runningRepositories = new Set(notifications.filter(item => item.status === 'running' && item.repositoryId !== undefined).map(item => item.repositoryId))
+  const runningRepositories = useMemo(() => new Set(notifications.filter(item => item.status === 'running' && item.repositoryId !== undefined).map(item => item.repositoryId)), [notifications])
+  const sortedRepositories = useMemo(() => [...(catalog?.repositories ?? [])].sort((a, b) => b.is_favorite - a.is_favorite), [catalog])
   const selected = catalog?.repositories.find(r => r.id === selectedId)
   const searchRef = useRef<HTMLInputElement>(null)
   const { info, connection, git } = useAppInfo()
@@ -107,9 +108,9 @@ export function AppShell() {
     }).catch(() => setPreferenceError('No se pudo guardar el último repositorio. Volvé a seleccionarlo.'))
   }
 
-  function updateCatalog(next: Catalog) {
+  const updateCatalog = useCallback((next: Catalog) => {
     setCatalog(current => current && current.workspace.id !== next.workspace.id ? current : next)
-  }
+  }, [])
 
   async function openTool(tool: ExternalTool) {
     if (!selected || selected.trust_status !== 'trusted' || openingTool || runningRepositories.has(selected.id)) return
@@ -237,7 +238,7 @@ export function AppShell() {
       <aside className="sidebar">
         <div className="sidebar-heading"><span>WORKSPACE</span><button type="button" className="icon-button" aria-label={compact ? 'Expandir barra lateral' : 'Compactar barra lateral'} disabled={appearanceDisabled} onClick={() => changePreference('sidebar_compact', !compact)}>{compact ? <PanelLeftOpen size={18} /> : <PanelLeftClose size={18} />}</button></div>
         <nav aria-label="Navegación principal">{navigation.map(({ id, label, icon: Icon }) => <button type="button" key={id} className={`nav-item ${page === id ? 'active' : ''}`} title={label} aria-label={label} aria-current={page === id ? 'page' : undefined} onClick={() => navigate(id)}><Icon size={20} aria-hidden="true" /><span>{label}</span></button>)}</nav>
-        <div className="projects"><h3>Mis proyectos</h3>{catalog?.repositories.length ? [...catalog.repositories].sort((a, b) => b.is_favorite - a.is_favorite).map(repo => <button type="button" key={repo.id} className={`nav-item project-item ${selectedId === repo.id ? 'active' : ''}`} title={repo.path} onClick={() => selectRepository(repo.id)}><FolderGit2 size={17} /><span>{repo.name}</span>{runningRepositories.has(repo.id) && <LoaderCircle size={14} className="task-spinner" aria-label="Tarea en curso" />}{repo.is_favorite === 1 && <Star className="project-favorite" size={13} fill="currentColor" aria-label="Favorito" />}</button>) : <p>{catalog ? 'Sin repositorios registrados.' : 'Catálogo pendiente de conexión.'}</p>}</div>
+        <div className="projects"><h3>Mis proyectos</h3>{catalog?.repositories.length ? sortedRepositories.map(repo => <button type="button" key={repo.id} className={`nav-item project-item ${selectedId === repo.id ? 'active' : ''}`} title={repo.path} onClick={() => selectRepository(repo.id)}><FolderGit2 size={17} /><span>{repo.name}</span>{runningRepositories.has(repo.id) && <LoaderCircle size={14} className="task-spinner" aria-label="Tarea en curso" />}{repo.is_favorite === 1 && <Star className="project-favorite" size={13} fill="currentColor" aria-label="Favorito" />}</button>) : <p>{catalog ? 'Sin repositorios registrados.' : 'Catálogo pendiente de conexión.'}</p>}</div>
         <button type="button" className="button add-repo" disabled={!catalogAvailable || busy} title="Registrar repositorio local" onClick={() => void addRepository()}><Plus size={18} /><span>Agregar repositorio</span></button>
       </aside>
       <div className="workspace-body">
