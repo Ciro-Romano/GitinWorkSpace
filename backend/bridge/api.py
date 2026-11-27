@@ -26,6 +26,7 @@ from backend.application.repositories.synchronization import (
     preview_sync,
     synchronize,
 )
+from backend.application.repositories.tags import execute_tag, list_tags, preview_tag
 from backend.application.repositories.writes import (
     change_index,
     create_commit,
@@ -274,6 +275,58 @@ class DesktopBridge:
                 action,
                 name,
                 new_name,
+                token,
+            )
+            return {"ok": True, "data": data}
+        except CatalogError as exc:
+            return {"ok": False, "message": str(exc)}
+        except OSError, RuntimeError, sqlite3.Error, ValueError:
+            return {"ok": False, "message": "Resultado no confirmado. Actualizá."}
+
+    def get_repository_tags(self, repository_id: int) -> dict:
+        try:
+            data = list_tags(get_application_paths().database, repository_id)
+            return {"ok": True, "data": data}
+        except CatalogError as exc:
+            return {"ok": False, "message": str(exc)}
+        except OSError, RuntimeError, sqlite3.Error, ValueError:
+            return {"ok": False, "message": "No se pudieron consultar las etiquetas."}
+
+    def preview_tag_operation(
+        self, repository_id: int, action: str, name: str, remote: str, commit: str
+    ) -> dict:
+        try:
+            data = preview_tag(
+                get_application_paths().database,
+                repository_id,
+                action,
+                name,
+                remote,
+                commit,
+            )
+            return {"ok": True, "data": data}
+        except CatalogError as exc:
+            return {"ok": False, "message": str(exc)}
+        except OSError, RuntimeError, sqlite3.Error, ValueError:
+            return {"ok": False, "message": "No se pudo revisar la etiqueta."}
+
+    def execute_tag_operation(
+        self,
+        repository_id: int,
+        action: str,
+        name: str,
+        remote: str,
+        commit: str,
+        token: str,
+    ) -> dict:
+        try:
+            data = execute_tag(
+                get_application_paths().database,
+                repository_id,
+                action,
+                name,
+                remote,
+                commit,
                 token,
             )
             return {"ok": True, "data": data}

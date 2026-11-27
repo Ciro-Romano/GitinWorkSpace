@@ -1,3 +1,4 @@
+import type { TagAction, TagPreview, TagState } from '../../modules/repositories/TagsPage'
 import type { BranchAction, BranchPreview, BranchState } from '../../modules/repositories/BranchesPage'
 import type { GitIdentity } from '../../modules/repositories/IdentityEditor'
 import type { SyncAction, SyncPreview, SyncResponse, SyncState } from '../../modules/repositories/SyncPage'
@@ -23,6 +24,9 @@ declare global {
   interface Window {
     pywebview?: {
       api: {
+        get_repository_tags?: (id: number) => Promise<ReadResponse<TagState>>
+        preview_tag_operation?: (id: number, action: TagAction, name: string, remote: string, commit: string) => Promise<ReadResponse<TagPreview>>
+        execute_tag_operation?: (id: number, action: TagAction, name: string, remote: string, commit: string, token: string) => Promise<ReadResponse<TagState>>
         get_repository_branches?: (id: number) => Promise<ReadResponse<BranchState>>
         preview_branch_operation?: (id: number, action: BranchAction, name: string, newName: string) => Promise<ReadResponse<BranchPreview>>
         execute_branch_operation?: (id: number, action: BranchAction, name: string, newName: string, token: string) => Promise<ReadResponse<BranchState>>

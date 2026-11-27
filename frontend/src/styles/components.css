@@ -108,3 +108,5 @@
 .branch-name small { color: var(--green); }
 .branch-actions { justify-content: flex-end; }
 .branch-review { display: grid; gap: 8px; position: sticky; bottom: 0; background: var(--surface-raised); box-shadow: var(--shadow); }
+
+.tag-remote-select { background: var(--surface-raised); color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 9px; font: inherit; min-width: 150px; }
