@@ -1,4 +1,4 @@
-import { createPreferenceQueue, defaultPreferences, savedSelection, type InterfacePreferences } from '../../modules/settings/preferences'
+import { createPreferenceQueue, defaultPreferences, editorLabels, savedSelection, type ExternalTool, type InterfacePreferences } from '../../modules/settings/preferences'
 import { RepositoryTaskGate } from '../../modules/notifications/RepositoryTaskGate'
 import { NotificationCenter } from '../../modules/notifications/NotificationCenter'
 import { notifyResult, notificationStore } from '../../modules/notifications/notificationStore'
@@ -7,7 +7,7 @@ import { StashPage } from '../../modules/repositories/StashPage'
 import { TagsPage } from '../../modules/repositories/TagsPage'
 import { BranchesPage } from '../../modules/repositories/BranchesPage'
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
-import { ArrowDown, ArrowUp, ChevronDown, ChevronUp, ExternalLink, FolderGit2, GitBranch, LoaderCircle, PanelLeftClose, PanelLeftOpen, Plus, RefreshCw, Search, Settings, Star, Terminal } from 'lucide-react'
+import { ArrowDown, ArrowUp, ChevronDown, ChevronUp, ExternalLink, FolderOpen, FolderGit2, GitBranch, LoaderCircle, PanelLeftClose, PanelLeftOpen, Plus, RefreshCw, Search, Settings, Star, Terminal } from 'lucide-react'
 import { navigation, type PageId } from '../../app/navigation'
 import { useAppInfo } from '../../services/bridge/useAppInfo'
 import { Dashboard } from '../../modules/dashboard/Dashboard'
@@ -29,7 +29,7 @@ export function AppShell() {
   const [syncIntent, setSyncIntent] = useState<SyncAction | null>(null)
   const [page, setPage] = useState<PageId>('dashboard')
   const [preferences, setPreferences] = useState(defaultPreferences)
-  const { theme, sidebar_compact: compact, density, operations_panel_open: operationsOpen } = preferences
+  const { theme, sidebar_compact: compact, density, operations_panel_open: operationsOpen, editor } = preferences
   const [preferencesReady, setPreferencesReady] = useState(false)
   const [preferenceError, setPreferenceError] = useState('')
   const [preferenceQueue] = useState(createPreferenceQueue)
@@ -38,6 +38,7 @@ export function AppShell() {
   const [selectedId, setSelectedId] = useState<number | null>(null)
   const [catalogError, setCatalogError] = useState('')
   const [busy, setBusy] = useState(false)
+  const [openingTool, setOpeningTool] = useState(false)
   const notifications = useSyncExternalStore(notificationStore.subscribe, notificationStore.getSnapshot)
   const runningRepositories = new Set(notifications.filter(item => item.status === 'running' && item.repositoryId !== undefined).map(item => item.repositoryId))
   const selected = catalog?.repositories.find(r => r.id === selectedId)
@@ -110,6 +111,24 @@ export function AppShell() {
     setCatalog(current => current && current.workspace.id !== next.workspace.id ? current : next)
   }
 
+  async function openTool(tool: ExternalTool) {
+    if (!selected || selected.trust_status !== 'trusted' || openingTool || runningRepositories.has(selected.id)) return
+    const label = tool === 'terminal' ? 'Terminal (CMD)' : tool === 'explorer' ? 'Explorador' : editorLabels[tool]
+    setOpeningTool(true)
+    setCatalogError('')
+    try {
+      const result = await notifyResult(`Solicitar apertura: ${label}`, selected.name, () => window.pywebview?.api.open_repository_tool?.(selected.id, tool), response => response.ok === true)
+      if (!result?.ok) throw new Error(result?.message ?? 'No se pudo abrir la herramienta.')
+    } catch (err) {
+      setCatalogError(err instanceof Error ? err.message : 'No se pudo abrir la herramienta.')
+      // Refresh trust status if the worktree identity changed.
+      try {
+        const latest = await window.pywebview?.api.get_repository_catalog?.()
+        if (latest?.ok && latest.data) updateCatalog(latest.data)
+      } catch { /* Preserve the original launch error. */ }
+    } finally { setOpeningTool(false) }
+  }
+
   async function manageWorkspace(action: WorkspaceAction, wid: number, name = '', rid = 0): Promise<boolean> {
     if (busy) return false
     setBusy(true)
@@ -171,6 +190,7 @@ export function AppShell() {
     setSelectedId(id); setRepoView('Resumen'); setSyncIntent(null); navigate('repositories')
     if (catalog) rememberRepository(catalog.workspace.id, id)
   }
+  const toolsDisabled = connection !== 'connected' || info?.platform !== 'Windows' || !window.pywebview?.api.open_repository_tool || selected?.trust_status !== 'trusted' || runningRepositories.has(selected?.id ?? -1) || openingTool
   const catalogAvailable = connection === 'connected' && Boolean(window.pywebview?.api.add_repository)
   const gitLabel = git?.status === 'available' ? `Git ${git.version}`
     : git?.status === 'not_found' ? 'Git no encontrado'
@@ -221,7 +241,7 @@ export function AppShell() {
         <button type="button" className="button add-repo" disabled={!catalogAvailable || busy} title="Registrar repositorio local" onClick={() => void addRepository()}><Plus size={18} /><span>Agregar repositorio</span></button>
       </aside>
       <div className="workspace-body">
-        <header className="context-header"><div><span className="eyebrow">GITINWORKSPACE</span><h1><current.icon size={25} aria-hidden="true" />{current.label}</h1></div><div className="toolbar" aria-label="Acciones Git"><button className="button" disabled={selected?.trust_status !== 'trusted' || runningRepositories.has(selected?.id ?? -1)} onClick={() => openSync('fetch')}><RefreshCw size={16} />Fetch</button><button className="button" disabled={selected?.trust_status !== 'trusted' || runningRepositories.has(selected?.id ?? -1)} onClick={() => openSync('pull')}><ArrowDown size={16} />Pull</button><button className="button" disabled={selected?.trust_status !== 'trusted' || runningRepositories.has(selected?.id ?? -1)} onClick={() => openSync('push')}><ArrowUp size={16} />Push</button><button className="button primary" disabled><ExternalLink size={16} />Abrir editor</button></div></header>
+        <header className="context-header"><div><span className="eyebrow">GITINWORKSPACE</span><h1><current.icon size={25} aria-hidden="true" />{current.label}</h1></div><div className="toolbar" aria-label="Acciones Git"><button className="button" disabled={selected?.trust_status !== 'trusted' || runningRepositories.has(selected?.id ?? -1)} onClick={() => openSync('fetch')}><RefreshCw size={16} />Fetch</button><button className="button" disabled={selected?.trust_status !== 'trusted' || runningRepositories.has(selected?.id ?? -1)} onClick={() => openSync('pull')}><ArrowDown size={16} />Pull</button><button className="button" disabled={selected?.trust_status !== 'trusted' || runningRepositories.has(selected?.id ?? -1)} onClick={() => openSync('push')}><ArrowUp size={16} />Push</button><button type="button" className="button primary" disabled={toolsDisabled || !preferencesReady} title={`Abrir con ${editorLabels[editor]}`} onClick={() => void openTool(editor)}><ExternalLink size={16} />Abrir editor</button><button type="button" className="button" disabled={toolsDisabled} title="Abrir terminal CMD en el repositorio" aria-label="Abrir terminal CMD" onClick={() => void openTool('terminal')}><Terminal size={16} /></button><button type="button" className="button" disabled={toolsDisabled} title="Abrir carpeta en el Explorador" aria-label="Abrir carpeta en el Explorador" onClick={() => void openTool('explorer')}><FolderOpen size={16} /></button></div></header>
         {page === 'repositories' && <div className="repo-tabs" aria-label="Vistas del repositorio">{repoTabs.map(tab => <button type="button" key={tab} className={repoView === tab ? 'active' : ''} aria-pressed={repoView === tab} disabled={tab !== 'Resumen' && (!selected || !['Cambios', 'Historial', 'Remotos', 'Ramas', 'Tags', 'Stash'].includes(tab))} onClick={() => { if (tab === 'Resumen' || tab === 'Cambios' || tab === 'Historial' || tab === 'Remotos' || tab === 'Ramas' || tab === 'Tags' || tab === 'Stash') { setSyncIntent(null); setRepoView(tab) } }}>{tab === 'Cambios' ? 'Commit' : tab}</button>)}</div>}
         <main className={`content ${page === 'repositories' && selected && repoView === 'Cambios' ? 'changes-content' : ''}`} id="main-content">
           {preferenceError && <div className="catalog-error preference-warning" role="alert">{preferenceError}<button type="button" className="button" onClick={() => setPreferenceError('')}>Cerrar</button></div>}
@@ -229,7 +249,7 @@ export function AppShell() {
           <RepositoryTaskGate key={`${page}:${selectedId ?? 0}:${page === 'repositories' ? repoView : ''}`} repositoryId={page === 'repositories' || page === 'settings' ? selectedId : null}>
           {page === 'workspaces' && <WorkspacePage key={catalog?.workspace.id ?? 0} catalog={catalog} busy={busy} onAction={manageWorkspace} />}
           {page === 'dashboard' && <Dashboard catalog={catalog} connected={connection === 'connected'} onSelect={selectRepository} onRepositories={() => navigate('repositories')} />}
-          {page === 'settings' && <SettingsPage theme={theme} onTheme={value => changePreference('theme', value)} compact={compact} onCompact={value => changePreference('sidebar_compact', value)} density={density} onDensity={value => changePreference('density', value)} operationsOpen={operationsOpen} onOperationsOpen={value => changePreference('operations_panel_open', value)} disabled={appearanceDisabled} git={git} repository={selected} />}
+          {page === 'settings' && <SettingsPage editor={editor} onEditor={value => changePreference('editor', value)} theme={theme} onTheme={value => changePreference('theme', value)} compact={compact} onCompact={value => changePreference('sidebar_compact', value)} density={density} onDensity={value => changePreference('density', value)} operationsOpen={operationsOpen} onOperationsOpen={value => changePreference('operations_panel_open', value)} disabled={appearanceDisabled} git={git} repository={selected} />}
           {(page === 'favorites' || (page === 'repositories' && (repoView === 'Resumen' || !selected))) && <CatalogPage repositories={catalog?.repositories ?? []} selectedId={selectedId} onSelect={selectRepository} onFavorite={(id, favorite) => void changeFavorite(id, favorite)} onRepositories={() => navigate('repositories')} favoriteAvailable={connection === 'connected' && Boolean(window.pywebview?.api.set_repository_favorite)} favorites={page === 'favorites'} onAdd={() => void addRepository()} busy={busy} available={catalogAvailable} onCatalog={updateCatalog} />}
           {page === 'repositories' && selected && repoView === 'Cambios' && <RepositoryReadPage key={`${selected.id}:${selected.trust_status}:${repoView}`} repository={selected} view={repoView} onCatalog={updateCatalog} />}
           {page === 'repositories' && selected && repoView === 'Historial' && <HistoryPage key={`${selected.id}:${selected.trust_status}`} repository={selected} onCatalog={updateCatalog} />}

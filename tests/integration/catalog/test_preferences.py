@@ -40,6 +40,7 @@ def test_defaults_and_persistence(db):
         ("density", "compact"),
         ("sidebar_compact", True),
         ("operations_panel_open", True),
+        ("editor", "vscodium"),
     ):
         save_preference(db, key, value)
     initialize_database(db)
@@ -48,6 +49,7 @@ def test_defaults_and_persistence(db):
         "density": "compact",
         "sidebar_compact": True,
         "operations_panel_open": True,
+        "editor": "vscodium",
     }
 
 
@@ -60,6 +62,7 @@ def test_invalid_settings_are_rejected(db):
         ("operations_panel_open", "true"),
         ("workspace.active_id", 2),
         ([], "dark"),
+        ("editor", "cmd.exe"),
     ):
         with pytest.raises(PreferenceError):
             save_preference(db, key, value)

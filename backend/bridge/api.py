@@ -27,6 +27,7 @@ from backend.application.repositories.dashboard import (
     recent_activity,
     repository_summary,
 )
+from backend.application.repositories.external_tools import open_repository_tool
 from backend.application.repositories.identity import get_identity, save_identity
 from backend.application.repositories.inspection import (
     inspect_diff,
@@ -105,6 +106,16 @@ class DesktopBridge:
                 "ok": False,
                 "message": "No se pudo guardar el repositorio seleccionado.",
             }
+
+    def open_repository_tool(self, repository_id: int, tool: str) -> dict:
+        """Launch an allowlisted desktop application for a trusted worktree."""
+        try:
+            open_repository_tool(get_application_paths().database, repository_id, tool)
+            return {"ok": True}
+        except CatalogError as exc:
+            return {"ok": False, "message": str(exc)}
+        except OSError, RuntimeError, sqlite3.Error, ValueError:
+            return {"ok": False, "message": "No se pudo abrir la herramienta."}
 
     def get_repository_catalog(self) -> dict:
         """Read only the local application catalog."""
@@ -274,10 +285,8 @@ class DesktopBridge:
 
     def get_dashboard_activity(self) -> dict:
         try:
-            return {
-                "ok": True,
-                "data": recent_activity(get_application_paths().database),
-            }
+            data = recent_activity(get_application_paths().database)
+            return {"ok": True, "data": data}
         except OSError, RuntimeError, sqlite3.Error:
             return {"ok": False, "message": "No se pudo consultar la actividad."}
 

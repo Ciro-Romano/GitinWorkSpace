@@ -1,10 +1,15 @@
 import type { Theme } from '../../app/navigation'
 
+export type Editor = 'vscode' | 'vscode_insiders' | 'vscodium'
+export type ExternalTool = Editor | 'terminal' | 'explorer'
+export const editorLabels: Record<Editor, string> = { vscode: 'VS Code', vscode_insiders: 'VS Code Insiders', vscodium: 'VSCodium' }
+
 export interface InterfacePreferences {
   theme: Theme
   sidebar_compact: boolean
   density: 'normal' | 'compact'
   operations_panel_open: boolean
+  editor: Editor
 }
 
 export interface PreferenceResponse {
@@ -14,7 +19,7 @@ export interface PreferenceResponse {
 }
 
 export const defaultPreferences: InterfacePreferences = {
-  theme: 'system', sidebar_compact: false, density: 'normal', operations_panel_open: false,
+  theme: 'system', sidebar_compact: false, density: 'normal', operations_panel_open: false, editor: 'vscode',
 }
 
 export function savedSelection(catalog: { last_repository_id?: number | null; repositories: { id: number }[] }): number | null {

@@ -1,4 +1,4 @@
-import type { InterfacePreferences, PreferenceResponse } from '../../modules/settings/preferences'
+import type { ExternalTool, InterfacePreferences, PreferenceResponse } from '../../modules/settings/preferences'
 import type { OperationResponse } from '../../modules/operations/OperationsPage'
 import type { DashboardOperation, DashboardResponse, DashboardSummary } from '../../modules/dashboard/Dashboard'
 import type { StashAction, StashPreview, StashState } from '../../modules/repositories/StashPage'
@@ -45,6 +45,7 @@ declare global {
         add_origin?: (id: number, url: string) => Promise<SyncResponse<SyncState>>
         get_repository_identity?: (id: number) => Promise<ReadResponse<GitIdentity>>
         save_repository_identity?: (id: number, name: string, email: string) => Promise<ReadResponse<GitIdentity>>
+        open_repository_tool?: (id: number, tool: ExternalTool) => Promise<{ ok: boolean; message?: string }>
         get_interface_preferences?: () => Promise<PreferenceResponse>
         save_interface_preference?: (key: keyof InterfacePreferences, value: InterfacePreferences[keyof InterfacePreferences]) => Promise<PreferenceResponse>
         save_last_repository?: (workspaceId: number, repositoryId: number) => Promise<PreferenceResponse>

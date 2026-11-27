@@ -12,6 +12,7 @@ DEFAULTS = {
     "sidebar_compact": False,
     "density": "normal",
     "operations_panel_open": False,
+    "editor": "vscode",
 }
 LAST_REPOSITORY_KEY = "workspace.last_repository_by_id"
 
@@ -23,6 +24,12 @@ class PreferenceError(ValueError):
 def _valid(key: str, value: object) -> bool:
     if key == "theme":
         return isinstance(value, str) and value in ("dark", "light", "system")
+    if key == "editor":
+        return isinstance(value, str) and value in (
+            "vscode",
+            "vscode_insiders",
+            "vscodium",
+        )
     if key == "density":
         return isinstance(value, str) and value in ("normal", "compact")
     return key in ("sidebar_compact", "operations_panel_open") and type(value) is bool
