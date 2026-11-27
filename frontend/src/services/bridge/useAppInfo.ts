@@ -1,3 +1,4 @@
+import type { OperationResponse } from '../../modules/operations/OperationsPage'
 import type { DashboardOperation, DashboardResponse, DashboardSummary } from '../../modules/dashboard/Dashboard'
 import type { StashAction, StashPreview, StashState } from '../../modules/repositories/StashPage'
 import type { TagAction, TagPreview, TagState } from '../../modules/repositories/TagsPage'
@@ -46,6 +47,7 @@ declare global {
         get_app_info: () => Promise<AppInfo>
         get_git_info?: () => Promise<GitInfo>
         get_dashboard_summary?: (id: number) => Promise<DashboardResponse<DashboardSummary>>
+        get_operations?: (status: string, query: string, before: number, limit: number) => Promise<OperationResponse>
         get_dashboard_activity?: () => Promise<DashboardResponse<DashboardOperation[]>>
         manage_workspace?: (action: WorkspaceAction, workspaceId: number, name: string, repositoryId: number) => Promise<CatalogResponse>
         set_repository_favorite?: (workspaceId: number, repositoryId: number, favorite: boolean) => Promise<CatalogResponse>

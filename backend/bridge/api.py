@@ -28,6 +28,7 @@ from backend.application.repositories.inspection import (
     inspect_repository,
     set_trust,
 )
+from backend.application.repositories.operations import list_operations
 from backend.application.repositories.stash import (
     execute_stash,
     list_stashes,
@@ -211,6 +212,20 @@ class DesktopBridge:
             return {"ok": False, "message": str(exc)}
         except OSError, RuntimeError, sqlite3.Error:
             return {"ok": False, "message": "No se pudo actualizar la confianza."}
+
+    def get_operations(
+        self, status: str = "", query: str = "", before: int = 0, limit: int = 50
+    ) -> dict:
+        """Expose only bounded operation metadata, never raw commands or output."""
+        try:
+            data = list_operations(
+                get_application_paths().database, status, query, before, limit
+            )
+            return {"ok": True, "data": data}
+        except CatalogError as exc:
+            return {"ok": False, "message": str(exc)}
+        except OSError, RuntimeError, sqlite3.Error:
+            return {"ok": False, "message": "No se pudo consultar el historial."}
 
     def get_dashboard_summary(self, repository_id: int) -> dict:
         try:

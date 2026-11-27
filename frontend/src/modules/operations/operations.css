@@ -1,0 +1,24 @@
+.operations-page { display: grid; gap: 14px; }
+.operations-page .section-intro { margin-bottom: 0; }
+.operation-filter { display: flex; flex-wrap: wrap; gap: 16px; padding: 14px; }
+.operation-filter label { display: grid; gap: 6px; color: var(--muted); font-size: 12px; }
+.operation-filter label:first-child { flex: 1; min-width: 220px; }
+.operation-filter input, .operation-filter select { min-height: 34px; padding: 7px 10px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface-raised); color: var(--text); font: inherit; }
+.operation-table-wrap { overflow-x: auto; }
+.operation-table { border-collapse: collapse; width: 100%; text-align: left; font-size: 12px; }
+.operation-table th, .operation-table td { padding: 10px 12px; border-bottom: 1px solid var(--border); vertical-align: top; overflow-wrap: anywhere; }
+.operation-table th { background: var(--surface-raised); color: var(--muted); font-size: 11px; white-space: nowrap; }
+.operation-table small { display: block; color: var(--muted); margin-top: 4px; }
+.operation-table td:nth-child(2) { max-width: 220px; }
+.operation-state { color: var(--muted); }
+.operation-state.succeeded { color: var(--green); }
+.operation-state.failed, .operation-state.rejected { color: var(--danger); }
+.operation-state.running, .operation-state.indeterminate, .operation-state.interrupted { color: var(--amber); }
+.operation-empty { padding: 16px; color: var(--muted); }
+.operation-pagination { display: flex; gap: 8px; align-items: center; }
+.operation-pagination > span { margin-right: auto; color: var(--muted); font-size: 12px; }
+.operation-note { color: var(--muted); font-size: 12px; line-height: 1.5; }
+.recent-operations { width: 100%; min-width: 0; max-height: 220px; overflow: auto; }
+.recent-operations-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+.recent-operations-heading > span { display: flex; gap: 6px; align-items: center; color: var(--muted); }
+.recent-operations .operation-table td, .recent-operations .operation-table th { padding: 6px 8px; }

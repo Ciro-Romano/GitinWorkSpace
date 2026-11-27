@@ -8,7 +8,7 @@ import { navigation, type PageId, type Theme } from '../../app/navigation'
 import { useAppInfo } from '../../services/bridge/useAppInfo'
 import { Dashboard } from '../../modules/dashboard/Dashboard'
 import { SettingsPage } from '../../modules/settings/SettingsPage'
-import { EmptyState } from '../ui/EmptyState'
+import { OperationsPage, RecentOperations } from '../../modules/operations/OperationsPage'
 import { CatalogPage, type Catalog, type WorkspaceAction } from '../../modules/repositories/CatalogPage'
 
 import { SyncPage, type SyncAction } from '../../modules/repositories/SyncPage'
@@ -174,9 +174,9 @@ export function AppShell() {
           {page === 'repositories' && selected && repoView === 'Stash' && <StashPage key={`${selected.id}:${selected.trust_status}`} repository={selected} />}
           {page === 'repositories' && selected && repoView === 'Tags' && <TagsPage key={`${selected.id}:${selected.trust_status}`} repository={selected} />}
           {page === 'repositories' && selected && repoView === 'Remotos' && <SyncPage key={`${selected.id}:${selected.trust_status}`} repository={selected} intent={syncIntent} />}
-          {page === 'operations' && <section className="panel standalone"><h3>{current.label}</h3><EmptyState icon={current.icon} title="Módulo pendiente de conexión" description="El historial de operaciones se conectará al motor Git." /></section>}
+          {page === 'operations' && <OperationsPage connected={connection === 'connected'} />}
         </main>
-        <section className="operations-panel"><button type="button" className="operations-toggle" aria-expanded={operationsOpen} aria-controls="operations-content" onClick={() => setOperationsOpen(!operationsOpen)}><Terminal size={18} />Registro de operaciones<span className="operations-hint">{operationsOpen ? 'Contraer' : 'Expandir'}</span>{operationsOpen ? <ChevronDown size={18} /> : <ChevronUp size={18} />}</button>{operationsOpen && <div id="operations-content" className="operations-content"><span className="muted-tag">{git?.status === 'available' ? 'Git detectado · operaciones pendientes' : 'Motor Git pendiente'}</span><p>El registro mostrará comandos sanitizados y resultados verificados.</p></div>}</section>
+        <section className="operations-panel"><button type="button" className="operations-toggle" aria-expanded={operationsOpen} aria-controls="operations-content" onClick={() => setOperationsOpen(!operationsOpen)}><Terminal size={18} />Registro de operaciones<span className="operations-hint">{operationsOpen ? 'Contraer' : 'Expandir'}</span>{operationsOpen ? <ChevronDown size={18} /> : <ChevronUp size={18} />}</button>{operationsOpen && <div id="operations-content" className="operations-content"><RecentOperations connected={connection === 'connected'} onOpen={() => navigate('operations')} /></div>}</section>
       </div>
       <footer className="statusbar"><span role="status"><i className={`status-dot ${connection === 'connected' ? 'online' : ''}`} />{connectionLabels[connection]}</span><span><GitBranch size={14} /> {gitLabel}</span><span>Repositorio: {selected?.name ?? 'sin seleccionar'}</span><span className="status-version">{info?.platform ? `${info.platform} · ` : ''}GitinWorkSpace {info?.version ?? '—'}</span></footer>
     </div>
